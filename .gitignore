@@ -1,0 +1,61 @@
+# --- Personal reference material (not part of the repo) ---
+/Ximo Sanz TFM/
+
+# --- Raw dataset downloads staged outside data/ (candidates not yet moved into data/raw) ---
+/datasets/
+
+# --- Python ---
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+build/
+dist/
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+
+# --- Data (tracked structure only, never the datasets themselves) ---
+data/*
+!data/raw
+!data/interim
+!data/processed
+!data/external
+data/raw/*
+data/interim/*
+data/processed/*
+data/external/*
+!data/**/.gitkeep
+
+# --- LaTeX build artifacts (keep the compiled PDF, ignore the junk) ---
+latex/**/*.aux
+latex/**/*.log
+latex/**/*.out
+latex/**/*.toc
+latex/**/*.lof
+latex/**/*.lot
+latex/**/*.bbl
+latex/**/*.bcf
+latex/**/*.blg
+latex/**/*.fdb_latexmk
+latex/**/*.fls
+latex/**/*.synctex.gz
+latex/**/*.run.xml
+latex/**/*.xdv
+latex/**/*.loa
+latex/**/*.acn
+latex/**/*.acr
+latex/**/*.alg
+latex/**/*.glo
+latex/**/*.gls
+latex/**/*.glg
+latex/**/*.ist
+latex/**/*.xdy
+
+# --- OS / editor ---
+.DS_Store
+*:Zone.Identifier
