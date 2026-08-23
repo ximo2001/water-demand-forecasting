@@ -5,79 +5,37 @@
 \chapter{Introducción}
 \label{introduccion}
 
-Escribe aquí la introducción de tu Trabajo Fin de Máster, utilizando tantas secciones, subsecciones y subsubsecciones como estimes necesarias.
+Este \acrfull{tfm} aborda la predicción de la demanda de agua potable en entornos urbanos mediante modelos de aprendizaje automático. Este capítulo presenta el contexto que motiva el trabajo. También resume el enfoque general adoptado y describe cómo se organiza el resto de la memoria.
 
-\section{Mi primera sección}
-\label{mi-primera-seccion}
+\section{Contexto y motivación}
+\label{contexto-motivacion}
 
-\textbf{Esta palabra} está en negrita. \textit{Esta palabra} está en cursiva. \destacado{Esta palabra} se destaca en púrpura.
-\medskip
+El crecimiento de la población urbana y el cambio climático incrementan la presión sobre los recursos hídricos disponibles en buena parte del mundo. Gestionar el suministro de agua en una ciudad exige anticipar con precisión cuánta agua se va a consumir en las próximas horas o días. Esta anticipación permite planificar el bombeo y la producción, optimizar el consumo eléctrico asociado y detectar anomalías o fugas en la red antes de que se conviertan en un problema mayor. El Capítulo~\ref{estado-del-arte} recorre varios casos concretos de escasez hídrica que han impulsado el desarrollo de estas herramientas en distintas partes del mundo.
 
-\section{Mi segunda sección}
-\label{mi-segunda-seccion}
+Durante décadas, la previsión de la demanda se apoyó en modelos estadísticos clásicos, como la regresión lineal o los modelos autorregresivos \citep{hyndman2014forecasting}. Estos modelos asumen relaciones lineales y estacionarias entre las variables, algo difícil de sostener en series con picos abruptos de consumo. El aprendizaje automático ofrece una alternativa capaz de capturar relaciones no lineales entre la demanda, el calendario y las variables meteorológicas, sin necesidad de asumir a priori la forma de esa relación. Por esta razón, buena parte de la literatura reciente sobre demanda de agua urbana ha sustituido progresivamente los modelos estadísticos clásicos por técnicas de aprendizaje automático y aprendizaje profundo, tal y como recoge en detalle el Capítulo~\ref{estado-del-arte}.
 
-En la sección~\ref{mi-primera-seccion} se muestran ejemplos de palabras en negrita, cursiva y destacadas en púrpura.
-\medskip
+\section{Enfoque de este trabajo}
+\label{enfoque-trabajo}
 
-% Define los acrónimos en el fichero secciones/glosario.tex
-% Define la bibliografía en el fichero bibliografia.bib
-Una \acrfull{gan} es... \citep{goodfellow2014generative}.
-\medskip
+Este trabajo combina dos líneas complementarias. La primera adopta un enfoque clásico. Consiste en un modelo de referencia basado en ensembles de tipo \emph{gradient boosting}, junto con una salida probabilística que informe no solo del valor esperado de la demanda sino también de la incertidumbre alrededor de esa predicción. La segunda extiende esta línea con \emph{foundation models} de series temporales, una familia de modelos preentrenados capaz en principio de predecir series nunca vistas durante su entrenamiento.
 
-\citet{goodfellow2014generative} diseñaron las redes generativas antagónicas como...
-\medskip
+Ambas líneas se evalúan bajo el mismo esquema, atendiendo de forma explícita al error en los picos de demanda y no solo al error medio. También se validan frente a dos conjuntos de datos de consumo real procedentes de países distintos, para comprobar hasta qué punto un modelo entrenado sobre una red de distribución conserva su capacidad predictiva al aplicarse sobre otra. El Capítulo~\ref{objetivos} concreta este enfoque en una lista de objetivos parciales y el Capítulo~\ref{metodologia} detalla su implementación completa.
 
-\vspace{5ex}
+\section{Estructura de la memoria}
+\label{estructura-memoria}
 
-Listado:
-\begin{itemize}
-  \item Item 1.
-  \item Item 2.
-  \item Item 3.
-\end{itemize}
+El resto de la memoria se organiza en los siguientes capítulos.
 
-Enumeración:
-\begin{enumerate}
-  \item Item 1.
-  \item Item 2.
-  \item Item 3.
-\end{enumerate}
+El Capítulo~\ref{estado-del-arte}, Estado del Arte, recorre la literatura científica sobre predicción de demanda de agua urbana mediante aprendizaje automático, desde los primeros modelos clásicos hasta los desarrollos más recientes en predicción multi-horizonte y probabilística. Sitúa además este trabajo frente a ese recorrido.
 
-\subsection{Una subsección}
-\label{una-subseccion}
+El Capítulo~\ref{objetivos}, Objetivos, formula el objetivo general del trabajo y los objetivos parciales que estructuran su desarrollo.
 
-La figura~\ref{fig1} muestra...
+El Capítulo~\ref{marco-teorico}, Marco Teórico, desarrolla el aparato formal necesario para entender el resto del trabajo. Cubre desde los fundamentos de las series temporales hasta los modelos de ensemble, las redes neuronales para datos secuenciales, la predicción probabilística y los \emph{foundation models} de series temporales.
 
-\begin{figure}[ht!]
-    \centering
-    \includegraphics[scale=0.15]{figuras/fig1.png}
-    % \caption[Así aparece el rótulo en el índice]{Así aparece el rótulo en el texto.}
-    \caption[Tipos de grafos]{\textbf{Tipos de grafos.}}
-    \label{fig1}
-\end{figure}
+El Capítulo~\ref{metodologia}, Metodología, describe los conjuntos de datos empleados, el preprocesado aplicado y el diseño experimental completo de ambas líneas de trabajo.
 
-La tabla~\ref{tab1} muestra...
+El Capítulo~\ref{resultados-y-discusion}, Resultados y Discusión, presenta y discute los resultados obtenidos.
 
-\input{tablas/tabla1.tex}
+El Capítulo~\ref{conclusiones}, Conclusiones, resume las principales aportaciones del trabajo.
 
-\subsection{Una subsubsección}
-\label{una-subsubseccion}
-
-El algoritmo~\ref{alg1} muestra...
-\medskip
-
-\input{algoritmos/algoritmo1.tex}
-
-\newpage
-
-Ejemplo de fórmula:
-
-\begin{equation*}
-    N_{k}(\mathbf{\mu},\mathbf{\Sigma}) = \frac{1}{\sqrt{2\pi\det(\Sigma})} \exp \bigg\{ -\frac{1}{2}(\mathbf{X}-\mathbf{\mu})^{T}\Sigma^{-1}(\mathbf{X}-\mathbf{\mu}) \bigg\} \quad \mathbf{X},\mathbf{\mu} \in \mathbb{R}^{k}
-\end{equation*}
-
-Otro ejemplo de fórmula:
-
-\begin{equation*}
-    \underbrace{P(\mathcal{B}|\mathcal{D}) = P(\mathcal{\mathcal{G}},\Theta|\mathcal{D})}_{\textbf{Aprendizaje}} = \underbrace{P(\mathcal{G}|\mathcal{D})}_{\textbf{Aprendizaje estructural}} \cdot \underbrace{P(\Theta|\mathcal{G},\mathcal{D})}_{\textbf{Aprendizaje paramétrico}}
-\end{equation*}
+Por último, el Capítulo~\ref{limitaciones-y-futuro}, Limitaciones y Perspectivas de Futuro, discute las limitaciones del trabajo y propone posibles líneas de continuación.

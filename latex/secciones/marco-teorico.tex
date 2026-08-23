@@ -1,0 +1,333 @@
+% MARCO TEÓRICO
+
+\cleardoublepage
+
+\chapter{Marco Teórico}
+\label{marco-teorico}
+
+Con los objetivos ya definidos en el Capítulo~\ref{objetivos}, este capítulo desarrolla el aparato formal necesario para entender las decisiones tomadas en el resto del trabajo. El recorrido tiene seis bloques. El primero formaliza el problema de predicción de demanda como una tarea sobre series temporales. El segundo y el tercero presentan los modelos de ensemble basados en árboles y las redes neuronales para datos secuenciales, dos familias de modelos que aparecen de forma recurrente en la literatura revisada en el Capítulo~\ref{estado-del-arte}. El cuarto recoge las técnicas de predicción probabilística. El quinto reúne las métricas con las que se evaluarán los modelos, prestando atención especial al error en los picos de demanda. El sexto y último introduce los \emph{foundation models} de series temporales.
+
+\section{Series temporales y el problema de la predicción de demanda}
+\label{series-temporales-problema}
+
+Una \textbf{serie temporal} es una secuencia de observaciones $x_1, x_2, \ldots, x_T$ registradas en instantes sucesivos y equiespaciados. La demanda de agua urbana, medida hora a hora, es un caso particular de este tipo de secuencia. Combina una componente estructural, ligada al crecimiento de la población y a la actividad económica del territorio, una componente estacional, que se repite en ciclos diarios y semanales y una componente irregular o de ruido, asociada al comportamiento puntual de cada usuario \citep{hyndman2014forecasting}.
+
+El problema de predicción se formula de la siguiente manera. Dado el historial de la serie hasta el instante $t$, es decir, la ventana $x_{t-w+1}, \ldots, x_t$ de tamaño $w$, el objetivo es estimar el valor futuro $x_{t+h}$, donde $h$ es el horizonte de predicción.
+
+\begin{equation}
+\hat{x}_{t+h} = f\left(x_{t-w+1}, \ldots, x_t, \; \mathbf{z}_t\right)
+\label{eq:forecast-general}
+\end{equation}
+
+En la Ecuación~\ref{eq:forecast-general}, $\mathbf{z}_t$ recoge las variables exógenas disponibles en el instante $t$, como la temperatura o el día de la semana y $f$ es el modelo de predicción. Cuando el interés no se limita a un único paso, sino a un conjunto de horizontes $H = \{h_1, h_2, \ldots, h_k\}$, se habla de \textbf{predicción multi-horizonte}.
+
+\subsection{Estrategias de predicción multi-horizonte}
+\label{estrategias-multihorizonte}
+
+Existen dos formas habituales de abordar un conjunto de horizontes $H$. La estrategia \textbf{recursiva} entrena un único modelo a un paso y lo aplica de forma iterativa, reutilizando cada predicción como si fuera una observación real para predecir el siguiente paso.
+
+\begin{equation}
+\hat{x}_{t+h} = f\left(\hat{x}_{t+h-1}, \ldots, \hat{x}_{t+1}, x_t, \ldots, x_{t-w+h}, \; \mathbf{z}_t\right)
+\label{eq:recursive-strategy}
+\end{equation}
+
+En la Ecuación~\ref{eq:recursive-strategy}, cada predicción $\hat{x}_{t+h-1}, \ldots, \hat{x}_{t+1}$ sustituye a la observación real correspondiente, que todavía no existe. La estrategia \textbf{directa}, en cambio, entrena un modelo distinto $f_h$ para cada horizonte $h \in H$, cada uno de ellos ajustado directamente sobre el historial real disponible en $t$, sin depender de ninguna predicción intermedia.
+
+La estrategia recursiva es más económica, porque solo requiere entrenar un modelo, pero acumula error en cada paso adicional, ya que los errores de las primeras predicciones se propagan a las siguientes. Esta acumulación de error es precisamente la advertencia señalada en uno de los trabajos revisados en el Capítulo~\ref{estado-del-arte} \citep{WANG2024105595} y es la razón por la que la predicción multi-horizonte suele preferir la estrategia directa cuando el coste de entrenar varios modelos es asumible \citep{hyndman2014forecasting}.
+
+\subsection{Descomposición de la serie temporal}
+\label{descomposicion-serie}
+
+Antes de modelar la demanda, buena parte de la literatura revisada en el Capítulo~\ref{estado-del-arte} descompone la serie original en componentes más simples de predecir por separado \citep{hyndman2014forecasting}.
+
+\begin{equation}
+x_t = T_t + S_t + R_t
+\label{eq:decomposition}
+\end{equation}
+
+En la Ecuación~\ref{eq:decomposition}, $T_t$ es la componente de tendencia, $S_t$ la componente estacional y $R_t$ el residuo, de alta frecuencia y más difícil de predecir. Esta descomposición se puede obtener de formas distintas. Mediante regresión local robusta (\emph{Loess}), separando tendencia y estacionalidad antes de modelar cada componente por separado \citep{WANG2024105595}. O mediante una transformada \emph{wavelet} discreta, que separa la serie en una componente de aproximación de baja frecuencia y una de detalle de alta frecuencia \citep{GUO2025112528}. En ambos casos, el objetivo es el mismo: reducir la volatilidad que debe capturar el modelo y facilitar así el aprendizaje de cada componente.
+
+\subsection{Autocorrelación y partición temporal de los datos}
+\label{autocorrelacion-particion}
+
+La demanda en un instante concreto está correlacionada con sus propios valores pasados, una propiedad conocida como \textbf{autocorrelación}. Esta correlación se cuantifica mediante la función de autocorrelación (ACF).
+
+\begin{equation}
+\rho(k) = \frac{\text{Cov}(x_t, x_{t-k})}{\text{Var}(x_t)}
+\label{eq:acf}
+\end{equation}
+
+En la Ecuación~\ref{eq:acf}, $k$ es el rezago y $\rho(k)$ el coeficiente de autocorrelación a ese rezago, con valores entre $-1$ y $1$. Esta expresión asume que la serie es (débilmente) estacionaria, es decir, que su media y su varianza no cambian con el tiempo y que la covarianza entre dos instantes depende solo de la distancia $k$ entre ellos y no del instante concreto \citep{hyndman2014forecasting}. La ACF es la que permite usar los rezagos de la serie, es decir, sus valores en instantes anteriores, como variables predictivas. También es la razón por la que la partición de los datos en entrenamiento y evaluación debe respetar el orden temporal. Mezclar aleatoriamente observaciones pasadas y futuras filtraría información del futuro al proceso de entrenamiento, una forma de fuga de datos que sobreestima el rendimiento real del modelo.
+
+\subsection{Modelos autorregresivos clásicos: ARIMA y SARIMA}
+\label{arima-sarima}
+
+Antes de la llegada del aprendizaje automático, el modelo de referencia para la predicción de series temporales era el autorregresivo integrado de media móvil (\textbf{\acrshort{arima}}). Su componente autorregresiva, AR($p$), predice la serie como una combinación lineal de sus propios $p$ rezagos.
+
+\begin{equation}
+x_t = c + \sum_{i=1}^{p} \phi_i \, x_{t-i} + e_t
+\label{eq:ar-model}
+\end{equation}
+
+En la Ecuación~\ref{eq:ar-model}, $c$ es una constante, $\phi_i$ son los coeficientes autorregresivos y $e_t$ es un término de ruido blanco. El orden $p$ se elige habitualmente inspeccionando la ACF y su versión parcial, la PACF. La componente de media móvil (MA) añade además una combinación lineal de los errores pasados y la componente integrada (I) aplica diferenciación sucesiva a la serie hasta conseguir que sea estacionaria, si no lo era originalmente. El modelo completo se denota ARIMA($p$,$d$,$q$), donde $p$, $d$ y $q$ son, respectivamente, el orden autorregresivo, el número de diferenciaciones y el orden de la media móvil. \textbf{SARIMA} extiende esta formulación añadiendo un bloque estacional equivalente, de orden $(P,D,Q)_m$, con $m$ el periodo de la estacionalidad, por ejemplo 24 para un ciclo diario en datos horarios \citep{hyndman2014forecasting}.
+
+Pese a su papel histórico como modelo de referencia, la literatura revisada en el Capítulo~\ref{estado-del-arte} muestra sus límites frente a los picos abruptos de consumo. SARIMA no logró superar ni siquiera un modelo de referencia por persistencia en uno de los trabajos revisados \citep{GarciaSoto2024}.
+
+\subsection{Variables de rezago y medias móviles}
+\label{variables-rezago-medias-moviles}
+
+De la autocorrelación se derivan dos familias de variables muy utilizadas como entrada de los modelos. La primera son los propios \textbf{rezagos} (\emph{lags}), los valores de la serie en instantes anteriores. La segunda son las \textbf{medias móviles}, que suavizan el ruido de corto plazo promediando la serie sobre una ventana reciente.
+
+\begin{equation}
+\text{MA}_k(t) = \frac{1}{k} \sum_{i=0}^{k-1} x_{t-i}
+\label{eq:moving-average}
+\end{equation}
+
+En la Ecuación~\ref{eq:moving-average}, $\text{MA}_k(t)$ es la media móvil de tamaño $k$ calculada hasta el instante $t$. Ambas familias de variables no son solo un recurso técnico secundario. En uno de los trabajos revisados en el Capítulo~\ref{estado-del-arte}, un análisis de importancia de variables mostró que los rezagos y las medias móviles de la propia demanda explicaban, por sí solos, más del 60\% del rendimiento total del modelo \citep{Akiner2026}.
+
+\section{Modelos de ensemble basados en árboles de decisión}
+\label{ensembles-arboles}
+
+\subsection{Árboles de decisión para regresión}
+\label{arboles-decision}
+
+Un \textbf{árbol de decisión} de regresión divide de forma recursiva el espacio de las variables de entrada en regiones, ajustando en cada una de ellas una predicción constante. En cada nodo, el árbol elige la variable y el punto de corte que minimizan el error cuadrático dentro de las dos regiones resultantes.
+
+\begin{equation}
+(j^*, s^*) = \arg\min_{j,\,s} \left[ \sum_{x_i \in R_1(j,s)} \left(y_i - \bar{y}_{R_1}\right)^2 + \sum_{x_i \in R_2(j,s)} \left(y_i - \bar{y}_{R_2}\right)^2 \right]
+\label{eq:tree-split}
+\end{equation}
+
+En la Ecuación~\ref{eq:tree-split}, $j$ es la variable elegida, $s$ es el punto de corte, $R_1$ y $R_2$ son las dos regiones resultantes de la división y $\bar{y}_{R_1}$, $\bar{y}_{R_2}$ son las medias de la variable objetivo en cada una de ellas. La recursión continúa hasta alcanzar un criterio de parada, como una profundidad máxima o un número mínimo de observaciones por hoja. Un único árbol, sin embargo, tiende a sobreajustar los datos de entrenamiento y es sensible a pequeñas variaciones en la muestra \citep{hastie2009elements}.
+
+\subsection{Bagging y Random Forest}
+\label{bagging-random-forest}
+
+El \emph{bagging} (\emph{bootstrap aggregating}) reduce esta varianza entrenando muchos árboles sobre muestras aleatorias con reemplazo de los datos originales y promediando sus predicciones. \textbf{Random Forest} añade a esta idea una segunda fuente de aleatoriedad. En cada división solo se considera un subconjunto aleatorio de variables, lo que descorrelaciona los árboles entre sí y reduce todavía más la varianza del conjunto. Este modelo aparece de forma recurrente como referencia de comparación en la literatura revisada en el Capítulo~\ref{estado-del-arte} \citep{GarciaSoto2024,Akiner2026,hastie2009elements}.
+
+\subsection{Boosting: Gradient Boosting y XGBoost}
+\label{boosting-gbdt-xgboost}
+
+El \emph{boosting} sigue una estrategia distinta a la del bagging. En vez de entrenar árboles independientes, construye el ensemble de forma secuencial. Cada nuevo árbol corrige los errores cometidos por los anteriores. En el \textbf{gradient boosting}, cada nuevo árbol se ajusta al gradiente negativo de la función de pérdida respecto a las predicciones actuales, lo que generaliza la idea de corregir el error a cualquier función de pérdida derivable.
+
+\begin{equation}
+F_m(x) = F_{m-1}(x) + \eta \, h_m(x)
+\label{eq:gbm-update}
+\end{equation}
+
+En la Ecuación~\ref{eq:gbm-update}, $F_{m-1}(x)$ es la predicción del ensemble tras $m-1$ iteraciones, $h_m$ es el nuevo árbol, ajustado a los residuos negativos del gradiente de la función de pérdida y $\eta$ es la tasa de aprendizaje, que controla cuánto pesa cada árbol nuevo en la predicción final.
+
+El \textbf{gradient boosting decision tree} (GBDT) es la instanciación de esta idea sobre árboles de decisión \citep{hastie2009elements}. Es el modelo con mejor desempeño relativo en uno de los trabajos revisados en el Capítulo~\ref{estado-del-arte} \citep{w13030310}, aunque esta ventaja no es uniforme en el resto del corpus. En otros trabajos revisados, XGBoost y LightGBM quedan por detrás de otras familias de modelos \citep{GarciaSoto2024,Akiner2026}.
+
+\textbf{XGBoost} (\emph{Extreme Gradient Boosting}) es una implementación concreta de gradient boosting que añade dos elementos a la formulación original \citep{DBLP:journals/corr/ChenG16}. Aproxima la función de pérdida mediante una expansión de Taylor de segundo orden, en vez de usar solo el gradiente de primer orden, lo que acelera la convergencia. Además, incorpora un término de regularización explícito sobre la complejidad de cada árbol.
+
+\begin{equation}
+\mathcal{L}^{(m)} = \sum_{i=1}^{n} l\left(y_i,\, \hat{y}_i^{(m-1)} + h_m(x_i)\right) + \Omega(h_m), \qquad \Omega(h_m) = \gamma T + \frac{1}{2}\lambda \sum_{j=1}^{T} w_j^2
+\label{eq:xgboost-obj}
+\end{equation}
+
+En la Ecuación~\ref{eq:xgboost-obj}, $l$ es la pérdida asociada a cada observación, $T$ es el número de hojas del árbol $h_m$ y $w_j$ es el valor predicho en la hoja $j$. Los hiperparámetros $\gamma$ y $\lambda$ penalizan, respectivamente, el número de hojas y la magnitud de sus pesos. Este término de regularización es lo que distingue a XGBoost del gradient boosting clásico y ayuda a explicar su buena capacidad de generalización incluso con conjuntos de datos de tamaño moderado \citep{w13030310}.
+
+Para resolver este problema de optimización de forma eficiente, XGBoost aproxima la pérdida $l$ mediante una expansión de Taylor de segundo orden alrededor de la predicción actual, usando el gradiente $g_i$ y la Hessiana $h_i$ de la función de pérdida en cada observación.
+
+\begin{equation}
+\mathcal{L}^{(m)} \approx \sum_{i=1}^{n} \left[ g_i \, h_m(x_i) + \frac{1}{2} h_i \, h_m(x_i)^2 \right] + \Omega(h_m), \qquad g_i = \partial_{\hat{y}} \, l\!\left(y_i, \hat{y}_i^{(m-1)}\right), \;\; h_i = \partial^2_{\hat{y}} \, l\!\left(y_i, \hat{y}_i^{(m-1)}\right)
+\label{eq:xgboost-taylor}
+\end{equation}
+
+Esta aproximación de la Ecuación~\ref{eq:xgboost-taylor} permite calcular de forma cerrada el peso óptimo de cada hoja, en función únicamente de la suma de gradientes y hessianas de las observaciones que caen en ella. Esto hace que el algoritmo de construcción del árbol sea mucho más rápido que el de un gradient boosting genérico y es una de las razones por las que XGBoost se ha convertido en un modelo de referencia habitual en la literatura revisada en el Capítulo~\ref{estado-del-arte}.
+
+\textbf{LightGBM} es otra implementación optimizada de gradient boosting, con un objetivo similar al de XGBoost pero dos diferencias principales \citep{NIPS2017_6449f44a}. Hace crecer cada árbol hoja a hoja, expandiendo siempre la hoja que más reduce la pérdida, en vez de nivel a nivel como en la mayoría de implementaciones clásicas. Además, agrupa los valores continuos de cada variable en histogramas antes de buscar el punto de corte, lo que acelera considerablemente el entrenamiento sobre conjuntos de datos grandes. Es, junto con XGBoost, uno de los modelos comparados en uno de los trabajos revisados en el Capítulo~\ref{estado-del-arte} \citep{Akiner2026}.
+
+\subsection{Interpretabilidad: importancia de variables y SHAP}
+\label{interpretabilidad-shap}
+
+Los modelos de ensemble basados en árboles no son, por sí solos, fácilmente interpretables, pese a su buen desempeño. La importancia de variables calculada a partir de las divisiones del árbol da una primera indicación de qué variables pesan más en el conjunto, pero no explica cómo influye cada variable en una predicción individual concreta \citep{molnar2020interpretable}.
+
+\textbf{\acrshort{shap}} (\emph{SHapley Additive exPlanations}) resuelve esta limitación asignando a cada variable una contribución aditiva a cada predicción, basada en el concepto de valor de Shapley de la teoría de juegos \citep{NIPS2017_8a20a862}.
+
+\begin{equation}
+\hat{y}_i = \phi_0 + \sum_{j=1}^{p} \phi_{ij}
+\label{eq:shap-decomposition}
+\end{equation}
+
+En la Ecuación~\ref{eq:shap-decomposition}, $\phi_0$ es la predicción media del modelo sobre el conjunto de entrenamiento y $\phi_{ij}$ es la contribución de la variable $j$ a la predicción concreta $\hat{y}_i$, de modo que la suma de todas las contribuciones reconstruye exactamente esa predicción. Esta técnica es la empleada para analizar la importancia de variables en dos de los trabajos revisados en el Capítulo~\ref{estado-del-arte} \citep{Akiner2026,QUE2024100269}.
+
+\section{Redes neuronales para series temporales}
+\label{redes-neuronales-series-temporales}
+
+Junto a los ensembles de árboles, buena parte de la literatura revisada en el Capítulo~\ref{estado-del-arte} recurre a arquitecturas de redes neuronales diseñadas específicamente para datos secuenciales. Esta sección presenta sus fundamentos, necesarios tanto para entender esos modelos de comparación como la arquitectura interna de los \emph{foundation models} de la Sección~\ref{foundation-models-series-temporales}.
+
+\subsection{Redes neuronales recurrentes: RNN, LSTM y GRU}
+\label{rnn-lstm-gru}
+
+Una \textbf{red neuronal recurrente} (\acrshort{rnn}) procesa una secuencia manteniendo un estado oculto que se actualiza en cada paso temporal.
+
+\begin{equation}
+h_t = g\left(W_h h_{t-1} + W_x x_t + b\right)
+\label{eq:rnn}
+\end{equation}
+
+En la Ecuación~\ref{eq:rnn}, $h_t$ es el estado oculto en el instante $t$, $g$ es una función de activación no lineal, $W_h$ y $W_x$ son matrices de pesos y $b$ es un sesgo. Esta recurrencia permite en principio que la red use información de cualquier paso anterior de la secuencia. En la práctica, sin embargo, entrenar una RNN sobre secuencias largas sufre el problema del gradiente que desaparece o explota, lo que dificulta aprender dependencias a largo plazo.
+
+El \textbf{\acrshort{lstm}} (\emph{Long Short-Term Memory}) resuelve este problema incorporando un estado de celda adicional y varias puertas multiplicativas que regulan qué información se conserva, se añade o se expone en cada paso \citep{hochreiter1997long}.
+
+\begin{equation}
+f_t = \sigma\left(W_f \left[h_{t-1}, x_t\right] + b_f\right)
+\label{eq:lstm-forget-gate}
+\end{equation}
+
+La Ecuación~\ref{eq:lstm-forget-gate} muestra la puerta de olvido, una de las tres que incorpora el LSTM. $f_t$ toma valores entre 0 y 1 mediante la función sigmoide $\sigma$ y controla cuánto se conserva del estado de celda anterior. Las puertas de entrada y de salida, con una forma análoga, controlan respectivamente qué información nueva se incorpora al estado de celda y qué parte de ese estado se expone como salida en ese paso.
+
+El \textbf{\acrshort{gru}} (\emph{Gated Recurrent Unit}) simplifica esta idea combinando las puertas de olvido y de entrada en una única puerta de actualización, reduciendo el número de parámetros sin perder mucha capacidad de modelado \citep{cho2014learning}. Tanto LSTM como GRU aparecen de forma recurrente como modelos de comparación en la literatura revisada en el Capítulo~\ref{estado-del-arte} \citep{WANG2024105595,QUE2024100269,GUO2025112528}.
+
+\subsection{Redes convolucionales causales: TCN}
+\label{tcn}
+
+Una alternativa a la recurrencia es procesar la secuencia con capas convolucionales. Una \textbf{red convolucional temporal} (\acrshort{tcn}, \emph{Temporal Convolutional Network}) aplica convoluciones causales, en las que la salida en el instante $t$ depende solo de entradas en $t$ o anteriores, nunca del futuro \citep{bai2018empirical}. Para capturar dependencias a más largo plazo sin aumentar demasiado la profundidad de la red, la TCN dilata progresivamente estas convoluciones, ampliando el campo receptivo de forma exponencial con el número de capas.
+
+\begin{equation}
+y_t = \sum_{i=0}^{k-1} w_i \, x_{t - d \cdot i}
+\label{eq:dilated-conv}
+\end{equation}
+
+En la Ecuación~\ref{eq:dilated-conv}, $k$ es el tamaño del núcleo de convolución, $d$ es el factor de dilatación, la separación entre las posiciones que toma el núcleo y $w_i$ son los pesos del núcleo. Frente a una RNN, la TCN procesa toda la secuencia en paralelo durante el entrenamiento, lo que acelera el cómputo y es la arquitectura propia elegida en uno de los trabajos revisados en el Capítulo~\ref{estado-del-arte} \citep{GUO2025112528}. Aparece también como modelo de comparación en otro de ellos \citep{WANG2024105595}.
+
+\subsection{Mecanismo de atención y arquitectura Transformer}
+\label{atencion-transformer}
+
+El \textbf{mecanismo de atención} permite que un modelo pondere, para cada posición de la secuencia, la relevancia de todas las demás posiciones a la hora de construir su representación, en vez de depender únicamente del estado oculto recurrente inmediatamente anterior \citep{vaswani2017attention}.
+
+\begin{equation}
+\text{Attention}(Q,K,V) = \text{softmax}\left(\frac{QK^\top}{\sqrt{d_k}}\right)V
+\label{eq:attention}
+\end{equation}
+
+En la Ecuación~\ref{eq:attention}, $Q$, $K$ y $V$ son, respectivamente, las matrices de consultas, claves y valores derivadas de la secuencia de entrada y $d_k$ es la dimensión de las claves, usada para escalar el producto y estabilizar el gradiente. La función \emph{softmax} normaliza estos pesos de atención sobre todas las posiciones de la secuencia. La arquitectura \textbf{\emph{Transformer}} apila varias capas de este mecanismo, calculado en paralelo mediante varias cabezas de atención y prescinde por completo de la recurrencia \citep{vaswani2017attention}. Puede organizarse como codificador-decodificador, con un bloque que procesa la entrada y otro que genera la salida, o únicamente como codificador. Ambas variantes reaparecen en la Sección~\ref{foundation-models-series-temporales} al describir la arquitectura interna de los \emph{foundation models} de series temporales y el propio mecanismo de atención es uno de los componentes centrales del modelo propio de dos de los trabajos revisados en el Capítulo~\ref{estado-del-arte} \citep{WANG2024105595,QUE2024100269}.
+
+\section{Predicción probabilística}
+\label{prediccion-probabilistica}
+
+\subsection{Regresión cuantílica}
+\label{regresion-cuantilica}
+
+Un modelo de regresión estándar, entrenado para minimizar el error cuadrático medio, aproxima la media condicional de la variable objetivo. La \textbf{regresión cuantílica} generaliza esta idea a cualquier cuantil $\tau \in (0,1)$ de la distribución condicional, sustituyendo el error cuadrático por la función de pérdida \emph{pinball} \citep{koenker1978regression}.
+
+\begin{equation}
+\rho_\tau(u) = u \left( \tau - \mathbb{1}(u < 0) \right), \qquad u = y - \hat{y}_\tau
+\label{eq:pinball-loss}
+\end{equation}
+
+En la Ecuación~\ref{eq:pinball-loss}, $u$ es el residuo entre el valor real $y$ y la predicción del cuantil $\hat{y}_\tau$ y $\mathbb{1}(\cdot)$ es la función indicador. Esta pérdida penaliza de forma asimétrica las sobreestimaciones y las subestimaciones, según el cuantil que se esté estimando. Para $\tau=0.5$ se recupera el error absoluto medio. Entrenando varios modelos, uno por cada cuantil de interés, se obtiene una estimación de la distribución condicional completa de la demanda futura y no solo de su valor esperado. Esta es la base de varios de los trabajos revisados en el Capítulo~\ref{estado-del-arte} \citep{IWAKIN2024104721,GUO2025112528}.
+
+\subsection{Conformal prediction}
+\label{conformal-prediction}
+
+La regresión cuantílica, por sí sola, no garantiza que el intervalo resultante tenga una cobertura estadística concreta. No asegura, es decir, que el valor real caiga dentro del intervalo predicho con una probabilidad conocida. El \textbf{conformal prediction} corrige esta carencia calibrando los intervalos sobre un conjunto de datos independiente, sin necesidad de asumir ninguna distribución concreta para los errores del modelo \citep{angelopoulos2024theoretical}.
+
+En su variante conformalizada (\textbf{\acrshort{cqr}}, \emph{Conformalized Quantile Regression}), el procedimiento parte de un modelo de regresión cuantílica ya entrenado, que produce un intervalo inicial $[\hat{q}_{\tau_{lo}}(x), \hat{q}_{\tau_{hi}}(x)]$ para cada observación $x$ \citep{NEURIPS2019_5103c358}. Sobre un conjunto de calibración, independiente del de entrenamiento, se calcula la puntuación de disconformidad de cada observación.
+
+\begin{equation}
+E_i = \max\left( \hat{q}_{\tau_{lo}}(x_i) - y_i, \; y_i - \hat{q}_{\tau_{hi}}(x_i) \right)
+\label{eq:conformity-score}
+\end{equation}
+
+$E_i$ mide, en la Ecuación~\ref{eq:conformity-score}, cuánto se sale el valor real $y_i$ del intervalo inicial, en cualquiera de las dos direcciones. El margen de ajuste $Q_{1-\delta}$ se calcula como el cuantil $1-\delta$ empírico de estas puntuaciones sobre el conjunto de calibración y se aplica de forma simétrica a ambos extremos del intervalo original.
+
+\begin{equation}
+\hat{C}(x) = \left[ \hat{q}_{\tau_{lo}}(x) - Q_{1-\delta}, \; \hat{q}_{\tau_{hi}}(x) + Q_{1-\delta} \right]
+\label{eq:cqr-interval}
+\end{equation}
+
+Este ajuste garantiza, bajo el único supuesto de que los datos de calibración y de test son intercambiables, que el intervalo final $\hat{C}(x)$ de la Ecuación~\ref{eq:cqr-interval} cubre el valor real con una probabilidad de al menos $1-\delta$, con independencia del modelo de base utilizado. Esta garantía teórica de cobertura es la principal ventaja del conformal prediction frente a otras formas de cuantificar la incertidumbre y es la técnica empleada en uno de los trabajos revisados en el Capítulo~\ref{estado-del-arte} \citep{IWAKIN2024104721}.
+
+\section{Evaluación de modelos de predicción}
+\label{evaluacion-modelos}
+
+\subsection{Validación cruzada para series temporales}
+\label{validacion-cruzada-series-temporales}
+
+La validación cruzada habitual en aprendizaje automático mezcla aleatoriamente las observaciones entre distintos pliegues. En series temporales esto provocaría la misma fuga de información señalada en la Sección~\ref{series-temporales-problema}, filtrando datos del futuro al proceso de entrenamiento. La alternativa consiste en respetar siempre el orden temporal, evaluando sobre datos posteriores a los usados para entrenar.
+
+La \textbf{validación cruzada con ventana creciente} (\emph{growing window}, o \emph{walk-forward validation}) reentrena el modelo varias veces. En cada iteración amplía el conjunto de entrenamiento con nuevas observaciones y evalúa siempre sobre el tramo inmediatamente posterior. Esto simula mejor el uso real del modelo, en el que cada nueva predicción se apoya en todo el historial disponible hasta ese momento. Es la técnica empleada en uno de los trabajos revisados en el Capítulo~\ref{estado-del-arte} \citep{GarciaSoto2024} y se corresponde con la validación cruzada para series temporales descrita en la literatura general de forecasting \citep{hyndman2014forecasting}.
+
+\subsection{Métricas de error puntual}
+\label{metricas-error-puntual}
+
+La literatura revisada en el Capítulo~\ref{estado-del-arte} recurre de forma consistente a cuatro métricas para evaluar la predicción puntual \citep{GarciaSoto2024,w11020351,hyndman2014forecasting}.
+
+\begin{equation}
+\text{MAE} = \frac{1}{n}\sum_{i=1}^{n} \left|y_i - \hat{y}_i\right|, \qquad \text{RMSE} = \sqrt{\frac{1}{n}\sum_{i=1}^{n} \left(y_i - \hat{y}_i\right)^2}
+\label{eq:mae-rmse}
+\end{equation}
+
+\begin{equation}
+\text{MAPE} = \frac{100}{n}\sum_{i=1}^{n} \left|\frac{y_i - \hat{y}_i}{y_i}\right|, \qquad R^2 = 1 - \frac{\sum_{i=1}^{n} \left(y_i - \hat{y}_i\right)^2}{\sum_{i=1}^{n} \left(y_i - \bar{y}\right)^2}
+\label{eq:mape-r2}
+\end{equation}
+
+El error absoluto medio (\acrshort{mae}) y la raíz del error cuadrático medio (\acrshort{rmse}), en la Ecuación~\ref{eq:mae-rmse}, se expresan en las unidades originales de la demanda. El RMSE penaliza más los errores grandes que el MAE, al elevarlos al cuadrado. El error porcentual absoluto medio (\acrshort{mape}) y el coeficiente de determinación ($R^2$), en la Ecuación~\ref{eq:mape-r2}, son adimensionales y permiten comparar resultados entre series de escalas distintas. El MAPE, no obstante, se vuelve inestable cuando la demanda real $y_i$ se acerca a cero.
+
+\subsection{Evaluación en picos de demanda}
+\label{evaluacion-picos}
+
+Las métricas anteriores promedian el error sobre todas las observaciones, lo que puede ocultar un mal desempeño precisamente en los momentos de mayor consumo, que son los más críticos para la operación de la red. Una forma de evaluar este aspecto por separado es restringir el cálculo del error al subconjunto de observaciones con mayor demanda real.
+
+\begin{equation}
+\text{MAE}_{\text{pico}} = \frac{1}{|P_\alpha|}\sum_{t \in P_\alpha} \left|y_t - \hat{y}_t\right|, \qquad P_\alpha = \left\{ t : y_t \geq Q_{1-\alpha}(y) \right\}
+\label{eq:peak-mae}
+\end{equation}
+
+En la Ecuación~\ref{eq:peak-mae}, $P_\alpha$ es el conjunto de instantes en los que la demanda real supera el cuantil $1-\alpha$ de toda la serie, por ejemplo, el 5\% de observaciones más altas ($\alpha=0.05$). El mismo criterio se aplica igual de bien al RMSE. Una variante de este enfoque es medir el sesgo y no solo el error absoluto, en ese mismo subconjunto de picos, tal y como hacen las métricas FHV y FLV empleadas en un dominio próximo al del agua \citep{Sun_2026}.
+
+\subsection{Significancia estadística entre modelos}
+\label{significancia-estadistica}
+
+Comparar dos modelos únicamente por la diferencia entre sus métricas puntuales no dice si esa diferencia es sistemática o si es producto del azar de la partición de datos utilizada. El \textbf{test de Wilcoxon} de rangos con signo es una prueba no paramétrica que compara los errores pareados de dos modelos sobre el mismo conjunto de observaciones, sin asumir que siguen una distribución normal.
+
+\begin{equation}
+W = \sum_{i=1}^{n} \text{sgn}(d_i) \, R_i, \qquad d_i = e_i^{(A)} - e_i^{(B)}
+\label{eq:wilcoxon}
+\end{equation}
+
+En la Ecuación~\ref{eq:wilcoxon}, $d_i$ es la diferencia entre el error del modelo $A$ y el del modelo $B$ en la observación $i$ y $R_i$ es el rango de $|d_i|$ dentro de la muestra. Un estadístico $W$ alejado de cero, junto con un p-valor por debajo del umbral de significancia elegido, indica que la diferencia entre modelos es sistemática y no casual. Esta es la prueba empleada para contrastar la significancia de las diferencias entre modelos en uno de los trabajos revisados en el Capítulo~\ref{estado-del-arte} \citep{GarciaSoto2024}.
+
+\subsection{Métricas de intervalos y de densidad de probabilidad}
+\label{metricas-intervalos-densidad}
+
+Cuando el modelo produce un intervalo de predicción $[L_t, U_t]$, en lugar de un único valor, su calidad se mide con dos métricas complementarias. La cobertura empírica del intervalo (\textbf{\acrshort{picp}}, \emph{Prediction Interval Coverage Probability}) indica la proporción de veces que el valor real cae dentro del intervalo predicho.
+
+\begin{equation}
+\text{PICP} = \frac{1}{n}\sum_{i=1}^{n} \mathbb{1}\left(L_i \leq y_i \leq U_i\right)
+\label{eq:picp}
+\end{equation}
+
+Un intervalo excesivamente ancho puede alcanzar una cobertura alta sin aportar información útil, por lo que el PICP de la Ecuación~\ref{eq:picp} se complementa con el ancho medio del intervalo, normalizado por el rango de la variable (\textbf{\acrshort{pinaw}}). Cuando el modelo estima la distribución de probabilidad completa y no solo un intervalo, la calidad de esa distribución se resume con el \textbf{\acrshort{crps}} (\emph{Continuous Ranked Probability Score}), que generaliza el error absoluto a distribuciones completas comparando la función de distribución acumulada predicha con la observación real. Estas tres métricas son las empleadas en los trabajos de predicción probabilística revisados en el Capítulo~\ref{estado-del-arte} \citep{IWAKIN2024104721,GUO2025112528}.
+
+\section{\emph{Foundation models} de series temporales}
+\label{foundation-models-series-temporales}
+
+\subsection{Generalización y transferencia entre dominios}
+\label{generalizacion-transferencia-dominios}
+
+Un modelo de aprendizaje automático se entrena bajo el supuesto de que los datos de entrenamiento y los datos sobre los que se evaluará después provienen de la misma distribución. Cuando esto no ocurre, se habla de \textbf{cambio de distribución} (\emph{dataset shift}) y del caso particular en el que solo cambia la distribución de las variables de entrada, de \textbf{cambio de covariables} (\emph{covariate shift}) \citep{quinonerocandela2009dataset}.
+
+La \textbf{transferencia de aprendizaje} (\emph{transfer learning}) estudia precisamente cómo reutilizar el conocimiento adquirido en un dominio de origen para mejorar el aprendizaje en un dominio objetivo relacionado pero distinto, sin necesidad de entrenar un modelo completamente nuevo desde cero \citep{panyang2010survey}.
+
+Este marco es directamente relevante para este trabajo. Evaluar un modelo entrenado sobre un conjunto de datos en un segundo conjunto de datos, sin reentrenarlo, equivale a comprobar su capacidad de generalización bajo un cambio de dominio. Es exactamente lo que ocurre tanto al aplicar directamente un TSFM preentrenado a una serie nueva (\emph{zero-shot}, presentado en el siguiente apartado) como al evaluar cualquier otro modelo entrenado en un dominio geográfico sobre datos de un dominio geográfico distinto.
+
+\subsection{El paradigma del preentrenamiento y la transferencia}
+\label{paradigma-preentrenamiento}
+
+El preentrenamiento de un \emph{foundation model} de series temporales (TSFM) se realiza sobre un corpus que combina series de dominios muy distintos entre sí, como energía, tráfico o finanzas. El modelo resultante puede aplicarse después a una serie nueva, nunca vista durante el preentrenamiento, de tres formas distintas. En \textbf{\emph{zero-shot}}, se usa directamente sobre la serie objetivo, sin ningún ajuste de parámetros. En \textbf{\emph{few-shot}}, se ajustan ligeramente sus parámetros con una pequeña cantidad de datos del dominio objetivo. En \emph{fine-tuning} completo, se reentrena una parte sustancial, o la totalidad, de los parámetros del modelo.
+
+Las arquitecturas concretas varían de un TSFM a otro, aunque todas parten de la arquitectura \emph{Transformer} presentada en la Sección~\ref{atencion-transformer}. \citet{Sun_2026} describen, por ejemplo, cómo Moirai emplea una arquitectura de tipo codificador (\emph{encoder-only}) \citep{woo2024unifiedtraininguniversaltime}, mientras que Chronos-Bolt discretiza la serie en un vocabulario de tokens y reutiliza una arquitectura de codificador-decodificador \citep{ansari2024chronoslearninglanguagetime}, tratando así la predicción de series temporales de forma parecida a una tarea de traducción de texto. Esta analogía con el procesamiento del lenguaje natural es, precisamente, la que inspira la capacidad \emph{zero-shot} de estos modelos. Del mismo modo que un modelo de lenguaje preentrenado resuelve instrucciones para las que no fue entrenado explícitamente, un TSFM aspira a predecir series de dominios que nunca ha visto.
+
+Otros TSFM evaluados en el mismo estudio ilustran la diversidad de enfoques posibles dentro de esta familia de modelos. TinyTimeMixer (TTM) es un modelo mucho más ligero, basado en una arquitectura de tipo \emph{MLP-mixer} sin mecanismos de atención. Sundial, en cambio, es el de mayor tamaño, preentrenado sobre un volumen de observaciones muy superior al resto y sin recurrir a una tokenización discreta de la serie \citep{Sun_2026}. Esta diversidad arquitectónica explica en parte por qué ningún TSFM domina de forma uniforme en todas las condiciones, un patrón que recuerda al observado entre los modelos clásicos de la Sección~\ref{ensembles-arboles}.
+
+\subsection{Modelos candidatos para este trabajo}
+\label{modelos-candidatos-tsfm}
+
+Los TSFM considerados en la extensión de este trabajo son Chronos \citep{ansari2024chronoslearninglanguagetime}, TimesFM \citep{das2024decoderonlyfoundationmodeltimeseries} y Moirai \citep{woo2024unifiedtraininguniversaltime}. Los tres comparten el paradigma de preentrenamiento y transferencia descrito en el apartado anterior, aunque difieren en su arquitectura interna, en el corpus de series con el que fueron preentrenados y en las variantes de \emph{zero-shot} y \emph{fine-tuning} que soportan. Moirai y Chronos son, de los tres, los que ya se han evaluado en un dominio próximo al del agua, con el resultado matizado ya comentado en el Capítulo~\ref{estado-del-arte} \citep{Sun_2026}. TimesFM, en cambio, no cuenta todavía con ese precedente.
+
+Con estos fundamentos ya establecidos, el Capítulo~\ref{metodologia} concreta cómo se aplican a los datos y al diseño experimental de este trabajo.

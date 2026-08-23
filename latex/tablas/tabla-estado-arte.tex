@@ -1,0 +1,23 @@
+\begin{landscape}
+\begin{table}[ht!]
+\centering
+\footnotesize
+\begin{tabular}{@{}p{2.6cm}p{4.3cm}p{2.6cm}p{4.6cm}p{5.4cm}@{}}
+\toprule
+\textbf{Autor(es), año} & \textbf{Enfoque / modelo propio} & \textbf{Granularidad, horizonte} & \textbf{Caso de estudio} & \textbf{Limitación principal} \\ \midrule
+Msiza et al., 2007 & ANN frente a SVM & Diaria, 1 paso & Gauteng (Sudáfrica) & Sin variables climáticas ni estacionales, una sola región \\ \midrule
+Mouatadid y Adamowski, 2017 & ELM frente a MLR, ANN y SVR & Diaria, 1 y 3 días & Montreal (Canadá) & Horizonte corto, un único caso de estudio \\ \midrule
+Xu et al., 2019 & Red de creencia profunda continua + ESN (CDBESN) & Horaria, 1 paso & Zhuzhou (China) & Univariante, sin variables exógenas \\ \midrule
+Shuang y Zhao, 2021 & 11 modelos estadísticos y de ML, GBDT mejor & Anual, regional & Beijing-Tianjin-Hebei (China) & Muestra muy pequeña (48 observaciones), sin datos de oferta \\ \midrule
+García-Soto et al., 2024 & DFFNN frente a KNN, Random Forest, XGBoost y SARIMA & Cada 10 min, 4 h & Murcia (España) & Univariante, horizonte corto \\ \midrule
+Akiner, 2026 & Ensemble dinámico de 6 modelos + ocupación de presas & Diaria, 1 paso & Estambul (Turquía) & Sin variables meteorológicas \\ \midrule
+Iwakin y Moazeni, 2024 & CNN+BiLSTM con \emph{conformal prediction} (CQRCTN) & Horaria, 1 h & Telford (EE.\,UU.) & Horizonte de una sola hora, caso único y pequeño \\ \midrule
+Wang et al., 2024 & Descomposición de Fourier + atención, multi-horizonte & Horaria, 24-336 h & 4 series (empresa, colegio, centro comercial, oficina) & Sin variables exógenas, datos confidenciales \\ \midrule
+Que et al., 2024 & MSCMNet, corrección cruzada entre DMA & Horaria, 24 h y 7 días & BWDF, 10 DMA (Italia) & Sin modelado de la topología real de la red \\ \midrule
+Guo et al., 2025 & TCN cuantílico + \emph{wavelet} + ventana de Parzen (QRTCN-PW) & Diaria, 1 día & Suzhou (China) & Horizonte único, pocas variables exógenas \\ \midrule
+Sun y Sun, 2026 & TSFM en \emph{zero-shot} (Moirai, Chronos, TTM, Sundial) frente a LSTM & Diaria y cada 3 h & CAMELS, 531 cuencas (EE.\,UU.), caudal de ríos, no demanda & Rinde peor que el LSTM de dominio en el caso multivariante \\ \bottomrule
+\end{tabular}
+\caption[Comparativa de los trabajos revisados en el Estado del Arte]{\textbf{Comparativa de los trabajos revisados en el Estado del Arte.}}
+\label{tab:estado-arte-comparativa}
+\end{table}
+\end{landscape}
