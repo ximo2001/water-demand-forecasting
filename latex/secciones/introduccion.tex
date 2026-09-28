@@ -1,41 +1,12 @@
 % INTRODUCCIÓN
 
-\cleardoublepage
+\clearpage
 
 \chapter{Introducción}
 \label{introduccion}
 
-Este \acrfull{tfm} aborda la predicción de la demanda de agua potable en entornos urbanos mediante modelos de aprendizaje automático. Este capítulo presenta el contexto que motiva el trabajo. También resume el enfoque general adoptado y describe cómo se organiza el resto de la memoria.
+Este \acrfull{tfm} aborda la predicción de la demanda de agua potable en entornos urbanos mediante modelos de aprendizaje automático. El crecimiento de la población urbana y el cambio climático incrementan la presión sobre los recursos hídricos disponibles en buena parte del mundo. Gestionar el suministro de agua en una ciudad exige anticipar con precisión cuánta agua se va a consumir en las próximas horas o días. Esta anticipación permite planificar el bombeo y la producción, optimizar el consumo eléctrico asociado y detectar anomalías o fugas en la red antes de que se conviertan en un problema mayor. El Capítulo~\ref{estado-del-arte} recorre varios casos concretos de escasez hídrica que han impulsado el desarrollo de estas herramientas en distintas partes del mundo. Concretamente, el aprendizaje automático ofrece una alternativa capaz de capturar relaciones no lineales entre la demanda, el calendario y las variables meteorológicas, sin necesidad de asumir a priori la forma de esa relación.
 
-\section{Contexto y motivación}
-\label{contexto-motivacion}
+Para abordar este problema, el trabajo combina dos líneas complementarias. La primera adopta un enfoque clásico. Consiste en un modelo de referencia basado en varios modelos clásicos de aprendizaje automático, junto con una salida probabilística que informe no solo del valor esperado de la demanda, sino también de la incertidumbre alrededor de esa predicción. La segunda extiende esta línea con \emph{foundation models} de series temporales, una familia de modelos preentrenados capaz en principio de predecir series nunca vistas durante su entrenamiento. Ambas líneas se evalúan bajo el mismo esquema, atendiendo de forma explícita al error en los picos de demanda y no solo al error medio. También se validan frente a dos conjuntos de datos de consumo real procedentes de países distintos, para comprobar hasta qué punto un modelo entrenado sobre una red de distribución conserva su capacidad predictiva al aplicarse sobre otra. El Capítulo~\ref{objetivos} concreta este enfoque en una lista de objetivos parciales y el Capítulo~\ref{metodologia} detalla su implementación completa.
 
-El crecimiento de la población urbana y el cambio climático incrementan la presión sobre los recursos hídricos disponibles en buena parte del mundo. Gestionar el suministro de agua en una ciudad exige anticipar con precisión cuánta agua se va a consumir en las próximas horas o días. Esta anticipación permite planificar el bombeo y la producción, optimizar el consumo eléctrico asociado y detectar anomalías o fugas en la red antes de que se conviertan en un problema mayor. El Capítulo~\ref{estado-del-arte} recorre varios casos concretos de escasez hídrica que han impulsado el desarrollo de estas herramientas en distintas partes del mundo.
-
-Durante décadas, la previsión de la demanda se apoyó en modelos estadísticos clásicos, como la regresión lineal o los modelos autorregresivos \citep{hyndman2014forecasting}. Estos modelos asumen relaciones lineales y estacionarias entre las variables, algo difícil de sostener en series con picos abruptos de consumo. El aprendizaje automático ofrece una alternativa capaz de capturar relaciones no lineales entre la demanda, el calendario y las variables meteorológicas, sin necesidad de asumir a priori la forma de esa relación. Por esta razón, buena parte de la literatura reciente sobre demanda de agua urbana ha sustituido progresivamente los modelos estadísticos clásicos por técnicas de aprendizaje automático y aprendizaje profundo, tal y como recoge en detalle el Capítulo~\ref{estado-del-arte}.
-
-\section{Enfoque de este trabajo}
-\label{enfoque-trabajo}
-
-Este trabajo combina dos líneas complementarias. La primera adopta un enfoque clásico. Consiste en un modelo de referencia basado en ensembles de tipo \emph{gradient boosting}, junto con una salida probabilística que informe no solo del valor esperado de la demanda sino también de la incertidumbre alrededor de esa predicción. La segunda extiende esta línea con \emph{foundation models} de series temporales, una familia de modelos preentrenados capaz en principio de predecir series nunca vistas durante su entrenamiento.
-
-Ambas líneas se evalúan bajo el mismo esquema, atendiendo de forma explícita al error en los picos de demanda y no solo al error medio. También se validan frente a dos conjuntos de datos de consumo real procedentes de países distintos, para comprobar hasta qué punto un modelo entrenado sobre una red de distribución conserva su capacidad predictiva al aplicarse sobre otra. El Capítulo~\ref{objetivos} concreta este enfoque en una lista de objetivos parciales y el Capítulo~\ref{metodologia} detalla su implementación completa.
-
-\section{Estructura de la memoria}
-\label{estructura-memoria}
-
-El resto de la memoria se organiza en los siguientes capítulos.
-
-El Capítulo~\ref{estado-del-arte}, Estado del Arte, recorre la literatura científica sobre predicción de demanda de agua urbana mediante aprendizaje automático, desde los primeros modelos clásicos hasta los desarrollos más recientes en predicción multi-horizonte y probabilística. Sitúa además este trabajo frente a ese recorrido.
-
-El Capítulo~\ref{objetivos}, Objetivos, formula el objetivo general del trabajo y los objetivos parciales que estructuran su desarrollo.
-
-El Capítulo~\ref{marco-teorico}, Marco Teórico, desarrolla el aparato formal necesario para entender el resto del trabajo. Cubre desde los fundamentos de las series temporales hasta los modelos de ensemble, las redes neuronales para datos secuenciales, la predicción probabilística y los \emph{foundation models} de series temporales.
-
-El Capítulo~\ref{metodologia}, Metodología, describe los conjuntos de datos empleados, el preprocesado aplicado y el diseño experimental completo de ambas líneas de trabajo.
-
-El Capítulo~\ref{resultados-y-discusion}, Resultados y Discusión, presenta y discute los resultados obtenidos.
-
-El Capítulo~\ref{conclusiones}, Conclusiones, resume las principales aportaciones del trabajo.
-
-Por último, el Capítulo~\ref{limitaciones-y-futuro}, Limitaciones y Perspectivas de Futuro, discute las limitaciones del trabajo y propone posibles líneas de continuación.
+El resto de la memoria se organiza de la siguiente manera. El Capítulo~\ref{objetivos} formula el objetivo general del trabajo y los objetivos parciales que estructuran su desarrollo. El Capítulo~\ref{estado-del-arte} recorre la literatura científica sobre predicción de demanda de agua urbana mediante aprendizaje automático, desde los primeros modelos clásicos hasta los desarrollos más recientes en predicción multi-horizonte y probabilística, situando además este trabajo frente a ese recorrido. Con los objetivos ya fijados y la literatura revisada, el Capítulo~\ref{marco-teorico} desarrolla el aparato formal necesario para entender el resto del trabajo, desde los fundamentos de las series temporales hasta los modelos de ensemble, las redes neuronales para datos secuenciales, la predicción probabilística y los \emph{foundation models} de series temporales. Sobre esa base teórica, el Capítulo~\ref{metodologia} describe los conjuntos de datos empleados, el preprocesado aplicado y el diseño experimental completo de ambas líneas de trabajo. El Capítulo~\ref{resultados-y-discusion} presenta y discute los resultados obtenidos. A continuación, el Capítulo~\ref{conclusiones} resume las principales aportaciones de este trabajo. Por último, el Capítulo~\ref{limitaciones-y-futuro} cierra la memoria discutiendo sus limitaciones y proponiendo posibles líneas de continuación.

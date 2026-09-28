@@ -31,7 +31,10 @@ data/processed/*
 data/external/*
 !data/**/.gitkeep
 
-# --- LaTeX build artifacts (keep the compiled PDF, ignore the junk) ---
+# --- LaTeX build artifacts (keep the final compiled PDF, ignore the junk) ---
+# memoria.pdf is the internal build intermediate (pdflatex output tied to memoria.tex);
+# the tracked deliverable is latex/TFM_SANZTORNERO-XIMO.pdf, produced from it by `make`.
+latex/memoria.pdf
 latex/**/*.aux
 latex/**/*.log
 latex/**/*.out

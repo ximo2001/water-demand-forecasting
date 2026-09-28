@@ -46,6 +46,7 @@
 \usepackage{listings}
 \usepackage{placeins}
 \usepackage{flafter}
+\usepackage{pdfpages}
 
 \theoremstyle{definition}
 \newtheorem{definition}{Teorema}[section]
@@ -139,7 +140,7 @@
 
 \pagenumbering{gobble}
 \input{secciones/agradecimientos.tex}
-\cleardoublepage
+\clearpage
 
 \newpage
 \pagenumbering{roman}
@@ -162,32 +163,26 @@
 \listoffigures
 \listoftables
 
-\renewcommand{\listalgorithmcfname}{Índice de algoritmos}
-\listofalgorithms
-\addcontentsline{toc}{chapter}{Índice de algoritmos}
-
 \newpage
 \pagenumbering{arabic}
 \setcounter{page}{1}
 
 \input{secciones/resumen.tex}
+\input{secciones/abstract.tex}
 \input{secciones/introduccion.tex}
-\input{secciones/estado-del-arte.tex}
 \input{secciones/objetivos.tex}
+\input{secciones/estado-del-arte.tex}
 \input{secciones/marco-teorico.tex}
 \input{secciones/metodologia.tex}
 \input{secciones/resultados-y-discusion.tex}
 \input{secciones/conclusiones.tex}
 \input{secciones/limitaciones-y-futuro.tex}
 
-\cleardoublepage
+\clearpage
 \phantomsection
 
 \printglossary[type=\acronymtype]
 \printglossary
-
-\appendix
-\input{secciones/apendizes.tex}
 
 \begin{singlespace}
 \begin{footnotesize}

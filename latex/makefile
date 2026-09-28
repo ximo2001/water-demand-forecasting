@@ -1,11 +1,15 @@
 MAINDOC = memoria
-DOCS = $(wildcard *.tex)
+FINALPDF = TFM_SANZTORNERO-XIMO.pdf
+DOCS = $(wildcard *.tex secciones/*.tex tablas/*.tex algoritmos/*.tex)
 DVIFILE = $(patsubst %,%.dvi,$(MAINDOC))
 PSFILE = $(patsubst %,%.ps,$(MAINDOC))
 PDFFILE = $(patsubst %,%.pdf,$(MAINDOC))
 TEXCODE = $(patsubst code/%.cc, code/%.tex, $(wildcard code/*.cc))
 
-all:  $(PDFFILE)
+all:  $(FINALPDF)
+
+$(FINALPDF): $(PDFFILE)
+	cp $(PDFFILE) $(FINALPDF)
 
 $(DVIFILE): $(TEXCODE) ${DOCS}
 $(PDFFILE): $(TEXCODE) ${DOCS}
@@ -15,11 +19,11 @@ code/%.tex: code/%.cc
 	#lgrind -i -lc -t 4 $< > code/$*.tex
 
 %.pdf: %.tex
-	pdflatex --shell-escape $*
+	pdflatex --shell-escape -interaction=nonstopmode -halt-on-error $*
 	makeglossaries $*
 	bibtex $*
-	pdflatex --shell-escape $*
-	pdflatex --shell-escape $*
+	pdflatex --shell-escape -interaction=nonstopmode -halt-on-error $*
+	pdflatex --shell-escape -interaction=nonstopmode -halt-on-error $*
 
 %.dvi: %.tex
 	latex  $*

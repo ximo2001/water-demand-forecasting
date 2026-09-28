@@ -1,0 +1,17 @@
+{
+  "latex-workshop.latex.tools": [
+    {
+      "name": "make-build",
+      "command": "make",
+      "args": []
+    }
+  ],
+  "latex-workshop.latex.recipes": [
+    {
+      "name": "make",
+      "tools": ["make-build"]
+    }
+  ],
+  "latex-workshop.latex.recipe.default": "make",
+  "latex-workshop.latex.outDir": "%DIR%"
+}
