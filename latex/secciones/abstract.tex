@@ -1,0 +1,13 @@
+\clearpage
+
+\chapter*{Abstract}
+\label{abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+
+Efficient management of a city's water supply requires accurately anticipating how much water will be consumed in the coming hours, an especially urgent need in regions with structural water scarcity. This work addresses the prediction of drinking water demand in urban environments by combining two complementary machine learning approaches, evaluated under the same validation scheme and compared directly.
+
+The first follows a classical approach. An empirical screening of eleven model families leaves five of them very close on mean error. A re-evaluation of the four best over a full year of data with monthly retraining confirms they are not distinguishable in mean error. Among them, a dense neural network stands out for not carrying the systematic peak-demand underestimation bias that the tree-based models exhibit, while the latter are more stable. A probabilistic layer based on \emph{conformal prediction} is built on top of the three finalist models, providing a prediction interval with a coverage guarantee in addition to the point value. Their geographic transfer capability is also evaluated by applying them, without retraining, to a distribution network in a different country.
+
+The second approach extends the work with time series \emph{foundation models}, models pretrained on large volumes of series from very diverse domains and applied here in \emph{zero-shot} mode and, for one of them, also with light fine-tuning (\emph{few-shot}), without ever having seen data from this problem during their training.
+
+The results show that a classical model trained in one country does not transfer usefully to another, not even after a scale recalibration or a light fine-tuning with local data, due to a scale mismatch of several orders of magnitude. The \emph{foundation models}, evaluated over a full year of the training dataset itself, do not outperform a well-built classical model or the seasonal-naive baseline. Their contribution appears in transfer. When applied to the other country's network, where the classical model collapses, they still produce a reasonable forecast without having seen a single data point from the target. This contrast, together with the empirical evidence supporting each design decision adopted along the way, constitutes the main contribution of this work.

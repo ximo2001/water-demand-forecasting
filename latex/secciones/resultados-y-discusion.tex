@@ -1,6 +1,316 @@
-% RESULTADOS Y DISCUSION 
+% RESULTADOS Y DISCUSION
 
-\cleardoublepage
+\clearpage
 
-\chapter{Resultados y Discusión}
+\chapter{Resultados y discusión}
 \label{resultados-y-discusion}
+
+Con el diseño experimental descrito en el Capítulo~\ref{metodologia}, este capítulo presenta los resultados y los discute, en el mismo orden. Primero, la selección de los modelos de referencia de la fase 1 y su capa probabilística. Después, la evaluación de esos modelos sobre los dos diseños de backtest, a varios horizontes y a nivel de volumen. A continuación, la validación de transferencia geográfica sobre BWDF. Por último, la fase 2, la extensión con \emph{foundation models} de series temporales, sobre los dos conjuntos de datos. El capítulo cierra enlazando los resultados con los objetivos del Capítulo~\ref{objetivos}.
+
+\section{Modelos de referencia de la fase 1}
+\label{resultados-modelo-referencia}
+
+El cribado de once familias de la Sección~\ref{cribado-once-familias} ya anticipa el patrón principal. Con el diseño de reentreno mensual y ventanas de test de 30 días, ningún modelo de \emph{gradient boosting} encabeza el error medio. La red neuronal densa queda a la altura de XGBoost en error medio. La diferencia, de 0.2 m\textsuperscript{3}/h, es distinguible según el test de Wilcoxon, pero irrelevante en la práctica. En el error en picos, en cambio, la red neuronal lo mejora con claridad. Los árboles infraestiman de forma sistemática, con sesgos de entre $-60$ y $-94$ metros cúbicos por hora y errores en picos de entre 764 y 873. La red neuronal casi no tiene sesgo, con $-12.6$. Su error en picos es mucho menor, 531 frente a valores por encima de 760.
+
+Ese cribado se hace a 45 variables, que ya se sabe que no es un buen conjunto y con seis particiones. La Tabla~\ref{tab:barrido-k} del capítulo anterior y la Figura~\ref{fig:error-vs-k} muestran el barrido por número de variables, cada modelo con su propio orden de importancia. El error mínimo aparece bastante por debajo de las 45 variables, en 29 para la red neuronal densa y en 17 para XGBoost y HistGB. La curva de la red neuronal va por debajo de la de los dos árboles en casi todos los puntos, con un mínimo marcado en 29 variables.
+
+\begin{figure}[ht!]
+\centering
+\includegraphics[width=0.85\textwidth]{figuras/fig-error-vs-k.png}
+\caption[Error medio frente al número de variables]{\textbf{Error medio frente al número de variables, para los tres modelos que llegan a la fase de finalistas, cada uno con su propio orden de importancia, diseño de reentreno mensual con seis particiones.}}
+\label{fig:error-vs-k}
+\end{figure}
+
+Antes de fijar nada, las configuraciones candidatas se reevaluaron con cinco semillas sobre las doce particiones completas. La Tabla~\ref{tab:seed-robustness} recoge ese resultado. Matiza mucho la lectura del barrido.
+
+\begin{table}[ht!]
+\centering
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Configuración} & \textbf{MAE (m\textsuperscript{3}/h)} & \textbf{Error en picos p95} & \textbf{Sesgo} \\ \midrule
+Extra Trees, 29 var. & $\mathbf{229.4 \pm 0.2}$ & 631.7 & $-66.0$ \\
+XGBoost, 17 var. & $230.0 \pm 0.3$ & 627.5 & $-51.6$ \\
+MLP, 29 var. & $231.1 \pm 1.0$ & \textbf{496.1} & $\mathbf{-36.2}$ \\
+HistGB, 17 var. & $231.2 \pm 0.5$ & 591.3 & $-48.8$ \\ \bottomrule
+\end{tabular}
+\caption[Estabilidad entre semillas de las configuraciones candidatas]{\textbf{Estabilidad entre semillas de las configuraciones candidatas, doce particiones completas, cinco semillas de Optuna, sin búsqueda nueva. Media $\pm$ desviación del MAE.}}
+\label{tab:seed-robustness}
+\end{table}
+
+En el barrido de seis particiones la red neuronal densa sacaba entre siete y diez puntos de MAE al resto. Sobre las doce particiones completas esa ventaja desaparece. Los cuatro modelos caen entre 229 y 232. La propia dispersión de la red neuronal al cambiar de semilla, de $\pm 1.0$, es mayor que las diferencias entre modelos. En error medio empatan. Los árboles son además mucho más estables entre semillas, con desviaciones de entre 0.2 y 0.5 frente al $\pm 1.0$ de la red neuronal, lo esperable para un modelo de este tipo. Lo que sí se sostiene de la red neuronal es el error en picos, unos 496 frente a los 591 a 632 de los árboles. También un sesgo notablemente menor. La red neuronal no infraestima de forma sistemática.
+
+La lección para el trabajo es que la red neuronal densa por sí sola no habría sido una elección segura. Su ventaja de error medio era un efecto del número de particiones del barrido. La historia honesta tiene dos niveles. En el cribado de las once familias, sobre seis particiones, las cinco primeras caen en un rango de cinco puntos de MAE, muy por debajo de su propia dispersión entre particiones. Y la reevaluación con cinco semillas sobre los doce meses completos, aplicada a las cuatro mejores, confirma que en error medio no son distinguibles. La red neuronal se lleva los picos y el sesgo, los árboles la estabilidad. Extra Trees encabeza el MAE de la Tabla~\ref{tab:seed-robustness}, pero es también el candidato con el sesgo más negativo de los cuatro y el único sin variante cuantílica nativa, así que se queda fuera del trío que avanza. Por eso avanzan tres finalistas, la red neuronal densa, XGBoost y HistGB, no uno.
+
+El reajuste profundo de esos tres finalistas, con una búsqueda de hiperparámetros más larga sobre las doce particiones y con dos variantes de objetivo para los árboles, da la Tabla~\ref{tab:resultados-fase1-final}.
+
+\begin{table}[ht!]
+\centering
+\begin{tabular}{@{}llccc@{}}
+\toprule
+\textbf{Modelo} & \textbf{Objetivo} & \textbf{MAE} & \textbf{Error en picos p95} & \textbf{Sesgo} \\ \midrule
+MLP & directo & \textbf{227.2} & \textbf{491.3} & $\mathbf{-32.6}$ \\
+XGBoost & directo & 228.4 & 617.7 & $-49.0$ \\
+XGBoost & logarítmico & 233.8 & 645.1 & $-71.6$ \\
+XGBoost & sensible a picos & 236.8 & 590.4 & $-49.0$ \\
+HistGB & directo & 230.6 & 596.5 & $-51.9$ \\
+HistGB & logarítmico & 236.0 & 641.0 & $-79.1$ \\
+HistGB & sensible a picos & 233.1 & 576.3 & $-50.5$ \\ \bottomrule
+\end{tabular}
+\caption[Reajuste profundo de los tres finalistas]{\textbf{Reajuste profundo de los tres finalistas (m\textsuperscript{3}/h), doce particiones completas, búsqueda larga de hiperparámetros, semilla determinista. Las variantes de objetivo solo se probaron sobre los dos árboles.}}
+\label{tab:resultados-fase1-final}
+\end{table}
+
+El test de Wilcoxon sobre los errores absolutos punto a punto confirma la lectura. La red neuronal densa y XGBoost no son distinguibles en error medio ($p=0.38$). HistGB es significativamente el peor del trío ($p=0.006$ frente a la red neuronal, $p=0.001$ frente a XGBoost). Los tres superan con claridad a la persistencia, con un error medio de 295 metros cúbicos por hora al repetir el consumo del día anterior a la misma hora.
+
+Tras el reajuste profundo, la red neuronal densa es la que más gana con la búsqueda larga. Pasa a empatar o ganar ligeramente también en error medio. El objetivo logarítmico empeora en todo, porque comprime los valores altos que son justo donde hay que acertar. Y el objetivo sensible a picos reduce algo el error en picos de los árboles, de 618 a 590 en XGBoost y de 596 a 576 en HistGB, pero sube su error medio. Aun así se quedan lejos de los 491 de la red neuronal. La ventaja de la red neuronal en los picos es clara. Un árbol de regresión predice la media de sus hojas y suaviza los extremos.
+
+\section{Evaluación de los modelos de referencia}
+\label{resultados-backtest}
+
+\subsection{Multi-horizonte y persistencia}
+\label{resultados-multihorizonte}
+
+La Tabla~\ref{tab:resultados-multihorizonte} extiende el diseño de reentreno mensual a 72 y 168 horas, con un modelo entrenado por separado para cada horizonte.
+
+\begin{table}[ht!]
+\centering
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Horizonte} & \textbf{MLP} & \textbf{XGBoost} & \textbf{HistGB} & \textbf{Naive diario} & \textbf{Naive semanal} \\ \midrule
+24 h (MAE) & \textbf{227.2} & 228.4 & 230.6 & 294.8 & 323.3 \\
+72 h (MAE) & \textbf{267.6} & 270.1 & 277.3 & 296.1 & 324.2 \\
+168 h (MAE) & 291.6 & \textbf{291.5} & 297.0 & 295.0 & 324.7 \\
+\midrule
+24 h (picos p95) & 491 & 618 & 596 & \textbf{429} & 762 \\
+72 h (picos p95) & 711 & 839 & 860 & \textbf{433} & 758 \\
+168 h (picos p95) & 891 & 936 & 954 & \textbf{437} & 704 \\ \bottomrule
+\end{tabular}
+\caption[Error frente al horizonte de predicción]{\textbf{MAE y error en picos (m\textsuperscript{3}/h) de los tres finalistas y de las dos persistencias estacionales, diseño de reentreno mensual.}}
+\label{tab:resultados-multihorizonte}
+\end{table}
+
+A 168 horas MLP y XGBoost apenas baten a la persistencia, con unos 291.5 frente a los 295 del naive diario y HistGB (297) se queda ligeramente por detrás de ella. El valor de estos modelos está en el corto plazo. A una semana vista, repetir la semana pasada es casi igual de bueno. Y el error en picos se dispara con el horizonte, de 491 a 891 en la red neuronal densa, hasta el punto de que a 168 horas la persistencia tiene mejor error en picos que cualquier modelo entrenado, porque no infraestima, solo repite. Los modelos infraestiman cada vez más, con sesgos que pasan de $-33$ a $-86$. A 24 y 72 horas la red neuronal densa mantiene la ventaja también en error medio. A 168 horas empata en la práctica con XGBoost, con una diferencia de apenas una décima. En error en picos, en cambio, la red neuronal encabeza los tres horizontes entre los tres modelos. El naive diario es siempre mejor que el semanal.
+
+\subsection{Envejecimiento del modelo sin reentreno}
+\label{resultados-envejecimiento}
+
+El diseño de envejecimiento entrena el modelo una sola vez y lo deja predecir todo el año siguiente. La Tabla~\ref{tab:resultados-envejecimiento} recoge el error medio de ese año para los dos anclajes.
+
+\begin{table}[ht!]
+\centering
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Modelo} & \textbf{Anclaje pre-COVID} & \textbf{Anclaje COVID} \\ \midrule
+MLP & 212.0 & \textbf{238.9} \\
+XGBoost & \textbf{204.8} & 245.5 \\
+HistGB & 208.1 & 249.0 \\ \bottomrule
+\end{tabular}
+\caption[Error del año siguiente sin reentrenar]{\textbf{MAE medio (m\textsuperscript{3}/h) del año siguiente al entrenamiento, sin reentrenar, horizonte 24 horas, para los dos anclajes.}}
+\label{tab:resultados-envejecimiento}
+\end{table}
+
+El error no sube de forma monótona con las semanas desde el entrenamiento. La correlación entre el error diario y los días transcurridos es negativa, en torno a $-0.3$. Lo que se ve es estacionalidad. El tramo de evaluación tiene meses difíciles y meses fáciles y eso pesa más que la antigüedad del modelo. Comparado con el diseño de reentreno mensual, reentrenar cada mes mejora el error medio entre un 5 y un 7\% respecto a no reentrenar sobre el anclaje pandémico. El rendimiento del modelo no se degrada de forma catastrófica sin reentreno. Para un despliegue real, un reentreno trimestral o semestral bastaría. En el anclaje pandémico, además, la red neuronal densa se degrada menos que los árboles. Fuera del periodo pandémico el orden se invierte y XGBoost queda por delante.
+
+\subsection{Error a nivel de volumen}
+\label{resultados-volumen}
+
+Sumando las predicciones horarias por día y por semana se obtiene el error de volumen de la Tabla~\ref{tab:resultados-volumen}.
+
+\begin{table}[ht!]
+\centering
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Modelo} & \textbf{MAE diario (m\textsuperscript{3})} & \textbf{MAPE diario} & \textbf{MAE semanal (m\textsuperscript{3})} & \textbf{MAPE semanal} \\ \midrule
+MLP & \textbf{2\,672} & 4.16\% & \textbf{9\,813} & \textbf{2.19\%} \\
+XGBoost & 2\,712 & 4.13\% & 11\,189 & 2.44\% \\
+HistGB & 2\,675 & \textbf{4.09\%} & 11\,305 & 2.47\% \\ \bottomrule
+\end{tabular}
+\caption[Error a nivel de volumen diario y semanal]{\textbf{Error a nivel de volumen, suma de las predicciones horarias por día natural y por semana.}}
+\label{tab:resultados-volumen}
+\end{table}
+
+A nivel diario los tres modelos rondan un MAPE del 4\%, pero la red neuronal densa infraestima el total del día en unos 780 metros cúbicos frente a los 1\,170 a 1\,240 de los árboles. A nivel semanal la red neuronal densa saca entre un 12 y un 13\% de ventaja en MAE. El sesgo de infraestimación de los árboles, pequeño hora a hora, se acumula al sumar 24 o 168 horas y se convierte en una diferencia operativa real. Un plan de bombeo basado en un árbol prevé de forma sistemática menos agua de la que hará falta.
+
+\section{Predicción probabilística}
+\label{resultados-cqr}
+
+La Tabla~\ref{tab:resultados-cqr} resume la capa probabilística de la Sección~\ref{capa-probabilistica}, con un nivel de cobertura nominal del 90\% sobre las doce particiones de 30 días. Las tres métricas de esta sección se definen en la Sección~\ref{metricas-intervalos-densidad}: \acrfull{picp} es la proporción de veces que el valor real cae dentro del intervalo, \acrfull{pinaw} es la anchura media del intervalo normalizada por el rango de la demanda y \acrfull{crps} combina cobertura y anchura en una sola puntuación, cuanto menor mejor.
+
+\begin{table}[ht!]
+\centering
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Modelo} & \textbf{PICP} & \textbf{PINAW} & \textbf{CRPS} \\ \midrule
+MLP (banda de anchura fija) & 0.873 & \textbf{0.158} & 77.40 \\
+XGBoost-CQR & $\mathbf{0.887 \pm 0.001}$ & $0.177 \pm 0.001$ & $\mathbf{74.86 \pm 0.33}$ \\
+HistGB-CQR & $0.883 \pm 0.002$ & $0.173 \pm 0.001$ & $75.90 \pm 0.10$ \\ \bottomrule
+\end{tabular}
+\caption[Resultado de la capa probabilística]{\textbf{Resultado de la capa probabilística. XGBoost-CQR y HistGB-CQR con media $\pm$ desviación entre tres semillas de Optuna. La red neuronal densa usa un intervalo conformal de anchura constante, sin búsqueda de hiperparámetros.}}
+\label{tab:resultados-cqr}
+\end{table}
+
+Los tres modelos se quedan entre el 87 y el 89\% de cobertura, algo por debajo del 90\% nominal. Los tres se quedan además siempre por debajo, nunca repartidos al azar entre valores por encima y por debajo del objetivo. La garantía teórica del \emph{conformal prediction} de la Sección~\ref{conformal-prediction} solo se cumple si los datos de calibración y los de test son intercambiables. Aquí no lo son del todo. La calibración de cada partición se hace sobre el tramo cronológico justo anterior al mes de test (Sección~\ref{capa-probabilistica}) y la demanda cambia de un mes a otro por estacionalidad y, en el año evaluado, por el propio periodo pandémico. Ese desajuste temporal entre calibración y test, aunque pequeño de un mes al siguiente, ya rompe el supuesto de intercambiabilidad, lo que explica por qué la cobertura empírica de los tres modelos se queda un poco por debajo de la nominal en lugar de rozarla por ambos lados. El intervalo de la red neuronal densa es el más estrecho de los tres, con un PINAW de 0.158, a pesar de ser una banda de anchura constante que no se adapta a la incertidumbre local. Pero es también el que menos cubre. XGBoost es el más equilibrado, con la mejor cobertura y el mejor CRPS, la métrica que combina cobertura y anchura y la que de verdad se optimiza. Su ventaja de CRPS sobre HistGB es mayor que la desviación entre semillas de cualquiera de los dos, así que es una diferencia real.
+
+La comparación de cobertura entre los tres modelos pide una matización. Cada valor de PICP se calcula sobre doce bloques de 720 horas consecutivas, con fuerte autocorrelación dentro de cada bloque. El número de observaciones independientes efectivo es mucho menor que el número de horas, así que las diferencias de PICP entre los tres modelos, todas de un punto o dos, están dentro del margen de incertidumbre y no son diferencias reales de calibración.
+
+\section{Validación de transferencia geográfica}
+\label{resultados-cross-utility}
+
+La Tabla~\ref{tab:resultados-cross-utility} resume el resultado de aplicar, sin ningún reentrenamiento, los tres finalistas ajustados sobre el dataset alemán a las nueve DMA válidas de BWDF.
+
+\begin{table}[ht!]
+\centering
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Modelo} & \textbf{sMAPE \emph{zero-shot}} & \textbf{R\textsuperscript{2}} & \textbf{MASE \emph{zero-shot}} & \textbf{MASE recalibrado} \\ \midrule
+XGBoost & 189.1\% & $\mathbf{-2\,338}$ & \textbf{863} & 4.19 \\
+HistGB & \textbf{188.7\%} & $-3\,311$ & 941 & 7.04 \\
+MLP & 194.0\% & $-7\,104$ & 1\,554 & \textbf{3.67} \\ \bottomrule
+\end{tabular}
+\caption[Resultado de la transferencia geográfica Alemania-BWDF]{\textbf{Resultado de la transferencia geográfica. El sMAPE y el R\textsuperscript{2} del \emph{zero-shot} son un cálculo agregado sobre las 33\,698 filas conjuntas de las nueve DMA. El MASE es media aritmética sin ponderar sobre las nueve DMA, calculada sobre la ventana de evaluación posterior a las tres semanas de calibración.}}
+\label{tab:resultados-cross-utility}
+\end{table}
+
+El \emph{zero-shot} puro fracasa casi por completo en los tres modelos. El sMAPE se acerca a su máximo teórico del 200\%, la peor lectura posible para esa métrica y el coeficiente de determinación es muy negativo. La causa no es una diferencia de patrón temporal entre los dos dominios, sino una diferencia de escala. La demanda media del distrito alemán es de unos 2\,300 metros cúbicos por hora. El caudal de BWDF se registra en litros por segundo, con medias por DMA de entre 4 y 79. Convertido a metros cúbicos por hora (un litro por segundo equivale a 3.6 metros cúbicos por hora) para poder comparar ambos conjuntos en la misma unidad, esa media queda entre 15 y 283 según la DMA, como muestra la Figura~\ref{fig:contraste-escala}. La demanda alemana es entre 8 y 154 veces mayor, de uno a poco más de dos órdenes de magnitud según la DMA. Un modelo que aprendió a predecir en el rango alemán predice, sobre BWDF, valores muy por encima de la realidad de cada DMA. Aparece además un detalle no esperado. La red neuronal densa, la mejor en Alemania, es la peor en la transferencia.
+
+\begin{figure}[ht!]
+\centering
+\includegraphics[width=0.85\textwidth]{figuras/fig-contraste-escala.png}
+\caption[Contraste de escala Alemania-BWDF]{\textbf{Consumo medio del distrito alemán (m\textsuperscript{3}/h) frente al caudal medio de las nueve DMA válidas de BWDF, convertido de litros por segundo a metros cúbicos por hora, escala logarítmica.}}
+\label{fig:contraste-escala}
+\end{figure}
+
+La recalibración de escala, que ajusta un único factor multiplicativo a partir de tres semanas de datos de calibración sin tocar ningún parámetro del modelo, corrige la mayor parte del fallo. El error escalado medio baja de valores de entre 863 y 1\,554 a valores de entre 3.7 y 7.0. Y el orden se invierte. Tras recalibrar, la red neuronal densa es la mejor, con un MASE de 3.67. Una vez corregido el nivel, la estructura temporal que aprendió la red neuronal es la que mejor transfiere. Pero el MASE sigue por encima de 1 en los tres modelos. La escala era la mayor parte del problema, no todo. El modelo recalibrado sigue siendo peor que predecir el último valor observado.
+
+El ajuste ligero real, que continúa el entrenamiento de XGBoost con esas mismas tres semanas, empeora el resultado en lugar de mejorarlo, con un error escalado medio de 610 frente al 4.19 del \emph{zero-shot} recalibrado. Con solo 504 filas completamente fuera de la distribución de entrenamiento y unos hiperparámetros pensados para las 45\,000 filas de la tabla alemana, el modelo se sobreajusta a la ventana de calibración. Se ha comprobado que intentar adaptar un modelo de \emph{gradient boosting} de un dominio a otro muy distinto en escala exigiría su propia búsqueda de hiperparámetros para ese régimen, lo que implicaría un experimento nuevo y no una extensión de lo ya realizado.
+
+\section{Extensión con \emph{foundation models} de series temporales}
+\label{resultados-tsfm}
+
+\subsection{Predicción \emph{zero-shot} sobre el dataset alemán}
+\label{resultados-tsfm-alemania}
+
+La Tabla~\ref{tab:resultados-tsfm-alemania} resume la evaluación \emph{zero-shot} de los tres TSFM sobre el dataset alemán, a origen rodante sobre el último año, junto a los dos mejores modelos clásicos y la persistencia.
+
+\begin{table}[ht!]
+\centering
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Modelo} & \textbf{MAE} & \textbf{Error en picos p95} & \textbf{Sesgo} & \textbf{PICP} & \textbf{CRPS} \\ \midrule
+MLP (clásico) & \textbf{227.2} & 491 & $-33$ & --- & --- \\
+XGBoost (clásico) & 228.4 & 618 & $-49$ & 0.887 & \textbf{74.9} \\
+Naive diario & 294.8 & \textbf{429} & $\mathbf{+0.4}$ & --- & --- \\
+TimesFM (\emph{zero-shot}) & 296.7 & 529 & $-13$ & 0.655 & 154.4 \\
+Chronos (\emph{zero-shot}) & $310.0 \pm 0.1$ & $567 \pm 1$ & $-6$ & 0.599 & $134.7 \pm 1.5$ \\
+Moirai (\emph{zero-shot}) & $351.6 \pm 0.3$ & $836 \pm 2$ & $-137$ & 0.883 & $100.4 \pm 0.1$ \\ \bottomrule
+\end{tabular}
+\caption[Predicción zero-shot sobre el dataset alemán]{\textbf{Predicción \emph{zero-shot} sobre el dataset alemán, 365 orígenes, ventanas de test de 30 días. MAE en m\textsuperscript{3}/h. Chronos y Moirai con media $\pm$ desviación entre tres ejecuciones, TimesFM es determinista. Nivel de cobertura nominal $\alpha=0.1$ para Chronos y Moirai, $\alpha=0.2$ para TimesFM.}}
+\label{tab:resultados-tsfm-alemania}
+\end{table}
+
+Sobre un año entero de evaluación rodante, con los modelos clásicos reentrenados cada mes, ninguno de los tres TSFM en \emph{zero-shot} bate a la persistencia ingenua. TimesFM, con 297, empata con el naive diario. Chronos y Moirai quedan por debajo. Los modelos clásicos sacan unos 70 puntos de MAE al mejor de los tres TSFM y más a los otros dos. Los TSFM sí tienen poco sesgo, de $-6$ a $-13$ salvo Moirai, pero los intervalos de Chronos y TimesFM cubren muy por debajo de lo nominal, con un PICP de entre 0.60 y 0.65. Los de Moirai se acercan mucho más a la cobertura nominal del 90\%, con un PICP de 0.883, aunque también se quedan un poco por debajo.
+
+La explicación de por qué degradan tanto los TSFM sobre un año está en el propio diseño. Los modelos clásicos se reentrenan cada mes y se adaptan a la estación. Un TSFM en \emph{zero-shot} absorbe toda la variación estacional de una sola vez, sin margen para adaptarse. Y no recibe ninguna de las variables de calendario, así que no distingue festivos ni fines de semana. Es un resultado más interesante, no peor, para el trabajo. Un TSFM en \emph{zero-shot} parece competitivo en una ventana de evaluación estrecha y favorable y no se sostiene en una evaluación rodante de un año.
+
+A nivel de volumen la distancia se mantiene. Los TSFM se van a un MAPE diario del 5 al 7\%, frente al 4\% de los modelos clásicos. Moirai arrastra además su sesgo enorme, con una infraestimación del total semanal de más de 22\,000 metros cúbicos.
+
+\subsection{Transferencia geográfica \emph{zero-shot} con TSFM}
+\label{resultados-tsfm-cross-utility}
+
+La Tabla~\ref{tab:resultados-tsfm-bwdf} repite la validación de transferencia con los tres TSFM. La diferencia de fondo es que ningún TSFM se entrena nunca sobre el dataset alemán. Lo que se mide es si un modelo preentrenado de forma genérica maneja bien la escala propia de cada DMA sin ninguna adaptación.
+
+\begin{table}[ht!]
+\centering
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Modelo} & \textbf{sMAPE} & \textbf{MASE} & \textbf{PICP} \\ \midrule
+TimesFM & \textbf{8.21\%} & \textbf{0.948} & 0.679 \\
+Chronos & $8.59\% \pm 0.06$ & $0.982 \pm 0.006$ & 0.641 \\
+Moirai & $9.37\% \pm 0.02$ & $1.097 \pm 0.003$ & 0.856 \\ \bottomrule
+\end{tabular}
+\caption[Transferencia geográfica zero-shot con TSFM]{\textbf{Transferencia geográfica \emph{zero-shot} con TSFM sobre BWDF, media sobre nueve DMA, horizonte 24 h. Chronos y Moirai con media $\pm$ desviación entre tres ejecuciones, TimesFM es determinista. Baseline de MASE: persistencia de 24 h, la misma que para los modelos clásicos.}}
+\label{tab:resultados-tsfm-bwdf}
+\end{table}
+
+El contraste con la Tabla~\ref{tab:resultados-cross-utility} es la conclusión central de esta parte del trabajo. Los tres TSFM transfieren mucho mejor que los modelos clásicos entre Alemania y BWDF. Chronos y TimesFM quedan al nivel de la persistencia estacional, con un error escalado de 0.95 (TimesFM) y 0.98 (Chronos). La baten en cinco de las nueve DMA, sin haber visto un solo dato de BWDF. Moirai queda algo por encima de 1, pero muy lejos del fracaso casi total de los modelos clásicos, que dan un error escalado de entre 863 y 1\,554 en \emph{zero-shot} y de entre 3.7 y 7.0 incluso tras recalibrar con datos de la propia DMA.
+
+El valor real del TSFM aquí no es la precisión, es la portabilidad. Se suelta en una red nueva de otro país y da un pronóstico sensato, a la escala correcta, competitivo con el naive, sin tocar nada. Un modelo clásico necesita reentreno más recalibración de escala solo para acercarse. Una explicación plausible, no comprobada aquí, es que un TSFM opera internamente sobre la escala de cada ventana de contexto que recibe, en vez de aprender una escala de salida fija como hace un \emph{gradient boosting} entrenado sobre una única serie.
+
+Este resultado conecta con el precedente más cercano localizado en la literatura, el trabajo de \citet{Sun_2026} sobre caudal de ríos, presentado en la Sección~\ref{hueco-tsfm}. Aquel trabajo encontraba que el mejor TSFM igualaba, sin superar con claridad, a un modelo específico de dominio evaluado sobre su propio dominio. Aquí el modelo de dominio no se evalúa sobre su dominio de entrenamiento, sino que se le pide transferir a otro país, un escenario para el que un \emph{gradient boosting} entrenado sobre una única serie no está preparado.
+
+\subsection{Ajuste ligero}
+\label{resultados-tsfm-fewshot}
+
+De los tres TSFM, solo Chronos resultó viable para un ajuste ligero real. La Tabla~\ref{tab:resultados-fewshot-tsfm} compara la rama \emph{zero-shot} y la rama con ajuste ligero, sobre el dataset alemán y sobre BWDF.
+
+\begin{table}[ht!]
+\centering
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Escenario} & \textbf{\emph{Zero-shot}} & \textbf{\emph{Few-shot}} & \textbf{Diferencia} \\ \midrule
+Alemania (MASE) & $1.059 \pm 0.003$ & $1.038 \pm 0.001$ & $-0.020$ \\
+Alemania (MAE, m\textsuperscript{3}/h) & $309.3 \pm 1.0$ & $303.4 \pm 0.4$ & $-5.8$ \\
+BWDF (MASE, media 9 DMA) & $0.982 \pm 0.003$ & $1.002 \pm 0.001$ & $+0.020$ \\
+BWDF (PICP, media 9 DMA) & $0.644 \pm 0.005$ & $0.558 \pm 0.003$ & $-0.086$ \\ \bottomrule
+\end{tabular}
+\caption[Zero-shot frente a few-shot con Chronos]{\textbf{\emph{Zero-shot} frente a \emph{few-shot} con Chronos, media $\pm$ desviación entre tres ejecuciones. Ambas ramas evaluadas sobre exactamente los mismos orígenes. En Alemania, continuación de entrenamiento sobre el año de entrenamiento. En BWDF, sobre las tres primeras semanas de cada DMA.}}
+\label{tab:resultados-fewshot-tsfm}
+\end{table}
+
+El ajuste ligero no cambia el mensaje. Sobre el dataset alemán mejora el error medio en un 2\%, pero el error escalado sigue por encima de 1. Es decir, sigue sin batir a la persistencia. Y sigue a unos 75 puntos de los modelos clásicos. La pérdida de entrenamiento nunca baja de su rango inicial en los 1\,500 pasos de continuación. Sobre BWDF el efecto es pequeño y no uniforme. El ajuste ligero empeora en seis de las nueve DMA, mejora en dos y queda plana en una, con el empeoramiento medio explicado en gran parte por una sola DMA. Además los intervalos se estrechan y bajan la cobertura, de un PICP medio de 0.64 a 0.56. La lectura correcta no es que el ajuste ligero perjudique de forma uniforme, sino que no ayuda en la mayoría de los casos y empeora en calibración. Chronos en modo \emph{zero-shot} parece estar ya cerca de lo que estas tres semanas de calibración pueden enseñarle. Un ajuste más agresivo, probado a menor escala, redujo la pérdida de entrenamiento, pero empeoró todavía más el resultado, el mismo sobreajuste ya visto con los modelos clásicos.
+
+\subsection{Horizontes largos}
+\label{resultados-horizonte-largo}
+
+La Tabla~\ref{tab:resultados-horizonte-largo} extiende la evaluación \emph{zero-shot} de Chronos y TimesFM a 72 y 168 horas, en Alemania y en BWDF, con el mismo protocolo de 30 días.
+
+\begin{table}[ht!]
+\centering
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Horizonte} & \textbf{Modelo} & \textbf{MAE (Alemania)} & \textbf{R\textsuperscript{2} (Alemania)} & \textbf{PICP (Alemania)} & \textbf{MASE (BWDF)} \\ \midrule
+24 h & Chronos & 310.0 & 0.836 & 0.599 & 0.982 \\
+24 h & TimesFM & \textbf{296.7} & \textbf{0.857} & 0.655 & \textbf{0.948} \\
+72 h & Chronos & 331.9 & 0.817 & 0.564 & 0.979 \\
+72 h & TimesFM & \textbf{312.1} & \textbf{0.841} & 0.669 & \textbf{0.951} \\
+168 h & Chronos & 351.4 & 0.798 & 0.490 & 1.026 \\
+168 h & TimesFM & \textbf{327.2} & \textbf{0.825} & 0.692 & \textbf{0.995} \\ \bottomrule
+\end{tabular}
+\caption[Degradación del error con el horizonte]{\textbf{Degradación del error con el horizonte, Chronos y TimesFM, protocolo de 30 días. MAE, R\textsuperscript{2} y PICP sobre Alemania, cálculo agregado sobre unos 360 orígenes. MASE de BWDF, media sobre nueve DMA. Chronos: media entre tres ejecuciones, TimesFM es determinista.}}
+\label{tab:resultados-horizonte-largo}
+\end{table}
+
+La Figura~\ref{fig:degradacion-horizonte} representa esa degradación en los dos conjuntos de datos. El error crece de forma gradual, no brusca. En Alemania, Chronos pasa de un MAE de 310 a 24 horas a 351 a 168 horas y TimesFM de 297 a 327. Es una degradación relativa mucho menor que la de los modelos clásicos, que a 168 horas apenas baten a la persistencia. La razón es que un TSFM en \emph{zero-shot} ya se había comido toda la estacionalidad a 24 horas, así que alargar el horizonte no le añade mucho error nuevo. El coeficiente de determinación se mantiene en torno a 0.80 incluso a una semana vista. La cobertura de los intervalos de Chronos sí se degrada con el horizonte, de 0.60 a 0.49, mientras que la de TimesFM se mantiene en torno a 0.67.
+
+En la transferencia a BWDF el error escalado también sube despacio. TimesFM sigue por debajo de 1 a los tres horizontes y Chronos solo cruza esa línea a 168 horas, con un MASE de 1.03. Los dos siguen competitivos con la persistencia estacional a una semana vista, sin haber visto un solo dato de BWDF. Esa última cifra lleva dos salvedades. A 168 horas, varias DMA disponen de menos de una docena de orígenes de prueba por la longitud limitada de su historial continuo. Y Chronos advierte en cada llamada a 72 y 168 horas que su longitud de predicción recomendada es de 64, así que estos resultados exceden el rango que su documentación oficial aconseja.
+
+\begin{figure}[ht!]
+\centering
+\includegraphics[width=\textwidth]{figuras/fig-degradacion-horizonte.png}
+\caption[Degradación del error con el horizonte, visual]{\textbf{Degradación del error con el horizonte de predicción, Chronos y TimesFM, sobre Alemania y sobre BWDF en \emph{zero-shot}.}}
+\label{fig:degradacion-horizonte}
+\end{figure}
+
+Los tiempos de inferencia, medidos en un proceso aislado, se mantienen muy por debajo de lo que exigiría un uso operativo real. A 24 horas, Chronos, TimesFM y Moirai tardan 2.1, 0.35 y 0.08 segundos respectivamente. Chronos decodifica de forma autorregresiva, así que su coste crece con el horizonte, hasta 5.7 segundos a 72 horas y 10.2 a 168 horas. TimesFM apenas varía. Los tres tiempos son asumibles para una predicción horaria o semanal en la gestión real de una red, incluso sin \acrfull{gpu}. El valor exacto en segundos depende de la máquina, así que lo que importa es el patrón, no la cifra concreta.
+
+\section{Síntesis}
+\label{resultados-sintesis}
+
+La Tabla~\ref{tab:resultados-sintesis} reúne el mejor resultado de cada enfoque sobre cada conjunto de datos.
+
+\begin{table}[ht!]
+\centering
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Enfoque} & \textbf{Alemania (MAE, m\textsuperscript{3}/h)} & \textbf{BWDF (MASE)} \\ \midrule
+Mejor modelo clásico & \textbf{227.2 (MLP)} & 3.67 (MLP recalibrado) \\
+Mejor TSFM \emph{zero-shot} & 296.7 (TimesFM) & \textbf{0.948 (TimesFM)} \\
+Persistencia estacional & 294.8 (naive diario) & 1.00 (por definición) \\ \bottomrule
+\end{tabular}
+\caption[Síntesis comparativa fase 1 frente a fase 2]{\textbf{Síntesis comparativa entre el mejor enfoque clásico y el mejor TSFM \emph{zero-shot}, sobre ambos conjuntos de datos.}}
+\label{tab:resultados-sintesis}
+\end{table}
+
+Puestos estos resultados frente a los objetivos del Capítulo~\ref{objetivos}, el balance es el siguiente. El objetivo de un modelo de referencia sólido para la demanda urbana se cumple. Cinco familias de modelos caen muy juntas en error medio en el cribado y la reevaluación de las cuatro mejores sobre un año de test confirma que no son distinguibles. De entre ellas, la red neuronal densa destaca en el control del sesgo en los picos y los árboles en estabilidad. Los tres finalistas superan con holgura a la persistencia en el corto plazo, aunque a una semana vista la ventaja casi desaparece. El objetivo de una salida probabilística con garantía de cobertura se cumple con la capa conformal, dentro del límite de tamaño de muestra efectivo ya señalado. El esquema de evaluación con atención explícita a los picos se aplica en todas las comparativas y deja claro que los picos son la parte más difícil y menos estable de predecir, para los modelos clásicos y para los TSFM.
+
+El objetivo de validar la generalización a un segundo dataset da un resultado claro. Un modelo clásico entrenado en un país no transfiere de forma útil a otro. Ni la recalibración de escala ni el ajuste ligero con datos locales bastan para superar a un modelo de referencia trivial. Y la comparación entre los dos enfoques da el resultado principal del trabajo, distinto del que sugería una evaluación más corta. Sobre el propio dataset de entrenamiento, un \emph{foundation model} genérico en \emph{zero-shot} no bate a un modelo clásico bien construido, ni siquiera a la persistencia, cuando se evalúa sobre un año entero. Su aportación está en la transferencia. Al llevarlo a una red de otro país, donde el modelo clásico se hunde, el \emph{foundation model} sigue dando un pronóstico razonable sin ninguna adaptación. El Capítulo~\ref{conclusiones} recoge las aportaciones que se derivan de todo ello.

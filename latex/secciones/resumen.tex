@@ -1,7 +1,13 @@
-\cleardoublepage
+\clearpage
 
 \chapter*{Resumen}
 \label{resumen}
 \addcontentsline{toc}{chapter}{Resumen}
 
-% Escribe aquí 
+La gestión eficiente del suministro de agua en una ciudad exige anticipar con precisión cuánta agua se va a consumir en las próximas horas, algo especialmente urgente en regiones con escasez estructural de recursos hídricos. Este trabajo aborda la predicción de la demanda de agua potable en entornos urbanos combinando dos enfoques complementarios de aprendizaje automático, evaluados sobre un mismo esquema de validación y comparados de forma directa.
+
+El primero sigue un enfoque clásico. Un cribado empírico de once familias de modelos deja cinco de ellas muy juntas en error medio. Una reevaluación de las cuatro mejores sobre un año entero de datos con reentreno mensual confirma que en error medio no son distinguibles. Entre ellas, una red neuronal densa destaca por no arrastrar el sesgo sistemático de infraestimación de los picos de demanda que tienen los modelos de árbol, mientras que estos son más estables. Sobre los tres modelos finalistas se construye una capa probabilística basada en \emph{conformal prediction}, que aporta un intervalo de predicción con garantía de cobertura además del valor puntual. Se evalúa además su capacidad de transferencia geográfica al aplicarlos, sin reentrenar, sobre una red de distribución de un país distinto.
+
+El segundo enfoque extiende el trabajo con \emph{foundation models} de series temporales, modelos preentrenados sobre grandes volúmenes de series de dominios muy diversos y aplicados aquí en modo \emph{zero-shot} y, en el caso de uno de ellos, también con un ajuste ligero (\emph{few-shot}), sin haber visto nunca datos de este problema durante su entrenamiento.
+
+Los resultados muestran que un modelo clásico entrenado en un país no transfiere de forma útil a otro, ni siquiera tras una recalibración de escala o un ajuste ligero con datos locales, por un desajuste de escala de varios órdenes de magnitud. Los \emph{foundation models}, evaluados sobre un año entero del propio dataset de entrenamiento, no superan a un modelo clásico bien construido ni a la persistencia estacional. Su aportación aparece en la transferencia. Al llevarlos a la red del otro país, donde el modelo clásico se hunde, siguen dando un pronóstico razonable sin haber visto un solo dato de destino. Este contraste, junto con la evidencia empírica que respalda cada decisión de diseño adoptada por el camino, constituye la principal aportación del trabajo.

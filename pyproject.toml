@@ -21,3 +21,8 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# src/experiments/: one-off diagnostic scripts, not the tested hexagonal package —
+# long comments/prose and wide dict/print literals aren't worth manually wrapping here.
+"src/experiments/*.py" = ["E501"]

@@ -1,4 +1,32 @@
 pandas
 numpy
 scikit-learn
+scipy
 matplotlib
+pyarrow
+xgboost
+lightgbm
+optuna
+holidays
+shap
+chronos-forecasting
+timesfm
+
+# Moirai: uni2ts's own published metadata pins numpy~=1.26.0, torch<2.5, gluonts~=0.14.3 —
+# stale pins that would drag torch/numpy/pandas back down and break Chronos/TimesFM/shap if
+# installed normally. It works fine in practice against this project's modern stack once its
+# imports are satisfied by newer, compatible versions instead. Do NOT `pip install -r
+# requirements.txt` this section blindly: install uni2ts and its listed dependents below with
+# `pip install --no-deps <package>`, one at a time, so pip never tries to resolve uni2ts's own
+# stale version bounds.
+uni2ts
+gluonts
+jax
+jaxlib
+jaxtyping
+hydra-core
+omegaconf
+lightning
+pytorch-lightning
+lightning-utilities
+torchmetrics

@@ -1,6 +1,38 @@
 % LIMITACIONES Y PERSPECTIVAS DE FUTURO
 
-\cleardoublepage
+\clearpage
 
-\chapter{Limitaciones y\\ Perspectivas de Futuro}
+\chapter[Limitaciones y perspectivas de futuro]{Limitaciones y\\ perspectivas de futuro}
 \label{limitaciones-y-futuro}
+
+Este trabajo se ha desarrollado dentro de un alcance y un presupuesto de tiempo concretos. Este capítulo recoge, de forma breve, las limitaciones ya identificadas en los capítulos anteriores y las líneas de continuación que se derivan de ellas.
+
+\section*{Limitaciones}
+
+\begin{itemize}
+  \item Todo el entrenamiento de la fase 1 procede de un único país y de un único distrito de uso mixto. La validación de transferencia amplía la evidencia a nueve sectores de una segunda red, pero no permite generalizar más allá de estos dos contextos.
+  \item El año de test del diseño de reentreno mensual cae íntegramente dentro del periodo de restricciones por la pandemia de COVID-19 en Alemania, el único tramo de doce meses seguidos que la serie permite tapizar por completo. Es la lectura de un periodo atípico, no de un año normal.
+  \item El diseño de envejecimiento usa dos anclajes con conjuntos de entrenamiento de tamaño distinto, porque anclar la evaluación antes del inicio de las restricciones obliga a un conjunto inicial más pequeño. El efecto del periodo evaluado y el del tamaño del entrenamiento quedan mezclados. No es un experimento perfectamente controlado.
+  \item El barrido por número de variables usa seis particiones y una única búsqueda de hiperparámetros por punto. La comprobación con varias semillas sobre las doce particiones completas solo se aplicó después, sobre las combinaciones mejor situadas, no sobre toda la curva.
+  \item El orden de importancia de las variables de cada modelo se calcula siempre por permutación. Para los modelos de árbol se calcula además con SHAP, pero no para todos. El modelo HistGB se queda solo con la importancia por permutación, porque su construcción por histogramas no encaja de forma limpia con TreeSHAP.
+  \item Varios hiperparámetros de la fase 2 se fijaron en valores razonables de la literatura o por paridad entre modelos, sin un barrido propio como el de la fase 1. Entre ellos, la longitud de contexto de 512 observaciones, que coincide con el límite real de Chronos y Moirai, pero deja a TimesFM muy por debajo de su capacidad. El resultado de TimesFM podría no representar su mejor desempeño posible en \emph{zero-shot}.
+  \item La cobertura empírica de la capa probabilística de la fase 1 se calcula sobre bloques largos de horas fuertemente autocorreladas, así que su tamaño de muestra efectivo es mucho menor que el número de horas y no permite distinguir con precisión entre niveles de cobertura cercanos.
+  \item La garantía de cobertura de esa capa probabilística se comprobó sobre datos sintéticos y sobre la validación del dataset alemán. No se evaluó si esa cobertura se mantiene al transferir el modelo a BWDF.
+  \item El ajuste ligero real solo se pudo probar con una parte de los modelos. Entre los clásicos, solo con XGBoost, porque el mecanismo de continuación de entrenamiento de HistGB no se comportó como debía. Entre los \emph{foundation models}, solo con Chronos, porque Moirai no ofrece una vía sencilla con la instalación empleada y TimesFM exigiría convertir los pesos de su punto de control a otro formato.
+  \item La curva de degradación por horizonte de la fase 2 se obtuvo excediendo, a 72 y 168 horas, la longitud de predicción que Chronos recomienda oficialmente. Los resultados a esos dos horizontes deben leerse con esa salvedad.
+  \item El error en picos de la fase 2 solo se reporta para el dataset alemán. No se calculó sobre BWDF, ni en \emph{zero-shot} ni en \emph{few-shot}.
+  \item Los huecos reales de BWDF fragmentan cada serie. Para varias DMA, el tramo continuo más largo cubre solo uno o dos meses. La evaluación de transferencia sobre esas DMA se apoya en pocas decenas de orígenes de predicción, no en un año completo como en el dataset alemán.
+  \item Una de las diez DMA de BWDF quedó excluida de toda la validación de transferencia, para los modelos clásicos y para los \emph{foundation models}, porque su tramo más largo de datos sin huecos no alcanza la ventana histórica que exigen las variables de la fase 1.
+  \item Moirai se distribuye bajo una licencia que restringe su uso a investigación, adecuada para este TFM, pero no trasladable a un despliegue comercial sin revisar esa condición.
+\end{itemize}
+
+\section*{Perspectivas de futuro}
+
+\begin{itemize}
+  \item Aplicar \emph{conformal prediction} sobre los cuantiles nativos de los \emph{foundation models} de la fase 2, para darles la misma garantía de cobertura que la capa probabilística de la fase 1 y poder comparar ambas en igualdad de condiciones. Es la línea más directa, dado que los intervalos de los TSFM cubren por debajo de lo nominal en todos los casos evaluados.
+  \item Repetir la comparación de fondo sobre un año de test posterior a la pandemia, cuando la serie alemana lo permita, para separar el efecto del periodo atípico del comportamiento de los modelos.
+  \item Explorar un ajuste ligero de TimesFM sobre BWDF una vez resuelta la conversión de pesos de su punto de control. Buscar también una vía de ajuste de Moirai que no dependa de la canalización de datos completa de su librería.
+  \item Diseñar una búsqueda de hiperparámetros específica para el régimen de pocos datos que exige un ajuste ligero real de un modelo clásico entre países, en lugar de reutilizar los hiperparámetros pensados para el dominio de origen.
+  \item Extender la validación de transferencia geográfica a alguna \emph{utility} adicional, más allá de Alemania y BWDF, para comprobar si la ventaja de portabilidad de los \emph{foundation models} sobre los modelos clásicos se mantiene en un tercer contexto.
+  \item Medir el error en picos de los \emph{foundation models} también sobre BWDF, para cerrar la comparación de esa métrica entre las dos fases y los dos datasets.
+\end{itemize}

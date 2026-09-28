@@ -1,6 +1,220 @@
 % METODOLOGÍA
 
-\cleardoublepage
+\clearpage
 
 \chapter{Metodología}
 \label{metodologia}
+
+Este capítulo presenta primero las herramientas necesarias para el desarrollo del trabajo, junto con los conjuntos de datos y el preprocesado utilizado. Sigue con la obtención de variables de entrada y esquema de evaluación, compartido por las dos fases en las que se ha dividido el trabajo a desarrollar. La \textbf{fase 1} del trabajo se centra en el enfoque clásico. Arranca con un cribado amplio de modelos, se reduce a un grupo de finalistas, les añade una salida probabilística y prueba su capacidad de transferencia a una red de otro país. El capítulo cierra con la \textbf{fase 2}, la extensión con \emph{foundation models} de series temporales sobre ese mismo esquema.
+
+\section{Herramientas y reproducibilidad}
+\label{organizacion-codigo}
+
+El trabajo se ha desarrollado en Python. Los modelos de \emph{gradient boosting} se ajustan con dos librerías especializadas, XGBoost \citep{DBLP:journals/corr/ChenG16} y LightGBM \citep{NIPS2017_6449f44a}. El resto de modelos comparados y todo el preprocesado se apoyan en scikit-learn \citep{JMLR:v12:pedregosa11a}. La búsqueda de hiperparámetros se realiza con Optuna \citep{10.1145/3292500.3330701}, una librería dedicada a esa tarea. Optuna no recorre una rejilla fija ni prueba combinaciones al azar, sino que propone cada configuración nueva a partir de las que ya ha evaluado. La manipulación de datos usa pandas y NumPy. Las pruebas de significancia estadística usan SciPy. Cada \emph{foundation model} de la fase 2 se integra con su propia librería, detallada en la Sección~\ref{extension-tsfm}.
+
+El experimento se ha organizado para que cualquier resultado se pueda reproducir. Cada búsqueda de hiperparámetros parte de una semilla fija y se guarda en un csv, de modo que ampliar el espacio de un modelo continúa desde sus iteraciones previas y no desde cero. Los procesos largos escriben sus resultados fila a fila, así que una interrupción no obliga a repetirlos enteros. La lógica de cada componente se verifica de forma aislada con pruebas automáticas sobre conjuntos sintéticos pequeños, nunca sobre los datos reales.
+
+\section{Conjuntos de datos}
+\label{conjuntos-datos}
+
+\subsection{Dataset alemán}
+\label{dataset-alemania}
+
+El conjunto de datos principal, \emph{Hourly Water Demand of a Mixed District Recorded by Supplier}, está publicado en Zenodo bajo licencia CC-BY-4.0 y se descarga sin registro desde \url{https://doi.org/10.5281/zenodo.11045012}. Recoge el consumo horario de un distrito alemán de uso mixto, residencial, comercial e industrial, entre enero de 2016 y abril de 2021, junto con la temperatura, la lluvia y las horas de sol del mismo periodo. El consumo está expresado en metros cúbicos por hora.
+
+\subsection{Dataset BWDF}
+\label{dataset-bwdf}
+
+El conjunto de validación externa procede de la competición \emph{Battle of Water Demand Forecasting} (BWDF), ya presentada como caso de estudio comparable en la Sección~\ref{multihorizonte-probabilistica} \citep{QUE2024100269}. Cubre diez sectores de una misma red de distribución del noreste de Italia, las DMA descritas en esa misma sección, con series horarias de caudal, meteorología y calendario entre enero de 2021 y marzo de 2023. Se obtiene a través del paquete de Python \texttt{wf4bwdf} (\url{https://github.com/WaterFutures/wf4bwdf}), que empaqueta bajo licencia CC-BY-4.0 los datos originales de la competición, publicados en el marco del congreso WDSA-CCWI 2024.
+
+Los datos vienen en cuatro ficheros, caudal por DMA, meteorología, calendario y metadatos estáticos por DMA, que se combinan en un único índice horario a través de la marca de tiempo común. Los metadatos estáticos por DMA, como la población o la categoría de uso del suelo, se mantienen aparte y solo se incorporan cuando un análisis concreto los necesita.
+
+\subsection{Preprocesado y validación de los datos}
+\label{validacion-pipeline-datos}
+
+Los dos conjuntos de datos pasan por el mismo proceso antes de darse por listos para modelar. Se cargan, se guardan sin modificar en un almacén intermedio y solo pasan al almacén final, el que consume el resto del trabajo, si superan una validación del índice temporal. Esa validación comprueba que el orden cronológico es correcto y que no hay marcas de tiempo duplicadas. Tras superarla, ambos conjuntos quedan sin ninguna hora repetida y con un índice temporal continuo, sin huecos en la secuencia de marcas de tiempo.
+
+Un índice continuo no significa que todos los valores estén presentes. El dataset alemán contiene todos los datos de la serie, mientras que BWDF sí tiene huecos dentro de ese índice continuo. Entre el 0.5\% y el 9.7\% de las horas según la DMA. Esos huecos fragmentan cada serie en tramos continuos. Para varias DMA, el tramo más largo es de solo uno o dos meses. La Sección~\ref{validacion-cross-utility} y la Sección~\ref{extension-tsfm} tienen en cuenta esa limitación al diseñar la evaluación sobre BWDF.
+
+\section{Construcción de las variables de entrada}
+\label{ingenieria-features}
+
+A partir de cada serie de consumo ya preprocesada se construye, para cada instante de predicción, una tabla de variables de entrada. Su diseño se apoya en la revisión de la literatura del Capítulo~\ref{estado-del-arte}, en concreto en la Tabla~\ref{tab:variables-estado-arte} de la Sección~\ref{variables-entrada}, que recoge qué variables emplea cada trabajo del dominio. De ese recuento sale un primer conjunto de unas 33 variables, que se amplía hasta 45 al incorporar estadísticos de ventana y variables de calendario presentes en la literatura, pero ausentes de ese primer listado. Las 45 se agrupan en cinco bloques.
+
+\begin{itemize}
+  \item Rezagos de la propia demanda, en un conjunto de horizontes que va de una hora hasta dos semanas antes del instante de predicción.
+  \item Medias móviles, desviación, mínimo y máximo de la demanda, sobre ventanas de uno, siete y treinta días.
+  \item Diferencias de la demanda a una hora, un día y una semana vista, para capturar la tendencia de corto plazo.
+  \item Calendario, con la hora, el día de la semana, el mes y su codificación cíclica mediante seno y coseno, además de indicadores de fin de semana, festivo y día no laborable, este último combinando festivo y fin de semana. Incluye también la distancia en días al festivo más próximo, pasado y futuro.
+  \item Meteorología, con la temperatura, la lluvia y las horas de sol del dataset alemán disponibles en el instante de predicción, más la media, el mínimo y el máximo móviles de la temperatura sobre una ventana de un día.
+\end{itemize}
+
+Todos los rezagos, medias móviles y diferencias se calculan sin usar el valor del instante que se quiere predecir ni ninguno posterior. Es la condición que hace honesta la validación temporal de la Sección~\ref{arnes-evaluacion}. Tres de las variables elegidas no tienen precedente directo en los diez trabajos revisados, por tanto se justifican a continuación. El indicador que combina festivo y fin de semana responde a un hallazgo de \citet{QUE2024100269}, donde la distinción entre día laborable y no laborable es la variable más influyente del modelo según su análisis SHAP (Sección~\ref{interpretabilidad-shap}). La distancia en días al festivo más próximo, pasado y futuro, no aparece en el corpus y se incluye como extensión razonable, no como variable avalada por la literatura. Cada uno de los modelos clásicos se entrena con un subconjunto de estas 45 variables, cuántas usar y cuáles se decide más adelante, en la Sección~\ref{numero-variables-modelo}.
+
+\section{Esquema de evaluación}
+\label{arnes-evaluacion}
+
+El esquema de evaluación se define una sola vez y se reutiliza sin cambios en la fase 1 y en la fase 2. Busca tres cosas que una evaluación sobre unos pocos días consecutivos no da. La primera, un tamaño de muestra suficiente para que las métricas de cola, como el error en picos, sean estables. La segunda, una medida de cómo cambia el error según pasa el tiempo desde el último entrenamiento. La tercera, el error a nivel de volumen diario y semanal, que es la magnitud con la que planifica una empresa de agua.
+
+\subsection{Tamaño de la ventana de test}
+\label{ventana-test-purga}
+
+El tramo de prueba de cada partición son 30 días, 720 horas, mientras que el horizonte de predicción principal son 24 horas. Son dos cosas distintas. El horizonte es cuánto predice el modelo por delante. El tramo de prueba es sobre cuántas horas se evalúa esa predicción. El tamaño de la partición es importante, puesto que una de las métricas usadas para garantizar la fiabilidad de los resultados medirá la estabilidad de la predicción en el peor 5\% de las horas predichas, necesitando una ventana de gran tamaño para ser significativa y coherente.
+
+Entre la última etiqueta del conjunto de entrenamiento y el primer origen del conjunto de prueba se deja una separación igual al horizonte de predicción, 24 horas en el caso principal y 72 o 168 en los diseños a horizontes largos. Sin esa separación, la última etiqueta de entrenamiento solaparía con los primeros orígenes de prueba, una fuga de información pequeña, pero real. Esta purga desplaza el error absoluto hacia arriba, así que las cifras de este trabajo no son directamente comparables con las de trabajos que no la aplican.
+
+\subsection{Dos diseños de backtest}
+\label{disenos-backtest}
+
+Se utilizan dos diseños complementarios. El primero, el \textbf{diseño de reentreno mensual}, aporta el resultado principal. Usa una ventana de entrenamiento creciente. Los tramos de prueba son bloques contiguos de 30 días que tapizan los últimos doce meses de la serie. El modelo se reentrena en cada partición. Son unas doce particiones. En el caso del dataset alemán, ese último año cae dentro del periodo de restricciones por la pandemia de COVID-19, lo cual se indicará de forma explícita al presentar sus resultados.
+
+El segundo, el \textbf{diseño de envejecimiento}, entrena el modelo una sola vez hasta una fecha ancla y lo deja predecir a origen rodante durante todo el año siguiente, sin reentrenar. Sirve para ver cómo se degrada el error según pasan las semanas desde el último entrenamiento. Se usan dos anclajes, uno anterior al inicio de las restricciones y otro posterior. El único tramo de un año entero previo a las restricciones que permite la serie alemana obliga, en el primer anclaje, a un conjunto de entrenamiento inicial más pequeño que en el segundo. Eso mezcla en la comparación el efecto del periodo con el de disponer de menos datos, una limitación que se asume de forma explícita.
+
+\subsection{Horizontes, agregación a volumen y métricas}
+\label{horizontes-volumen-metricas}
+
+El horizonte principal usado en este trabajo para validar los modelos son 24 horas. El diseño de reentreno mensual se ejecuta además a 72 y 168 horas, con un modelo entrenado por separado para cada horizonte. De las predicciones horarias de origen rodante se obtiene, sumando por día natural y por semana, el error a nivel de volumen, que es la magnitud con la que trabaja una empresa de agua para planificar el bombeo y el almacenamiento.
+
+El conjunto de métricas reutiliza las fórmulas ya presentadas en el Marco Teórico. El error puntual usa MAE, RMSE, MAPE y R\textsuperscript{2} (Sección~\ref{metricas-error-puntual}). El error en picos se calcula al percentil 95 de las observaciones más altas (Sección~\ref{evaluacion-picos}). La comparación entre modelos usa el test de Wilcoxon (Sección~\ref{significancia-estadistica}). La capa probabilística usa PICP, PINAW y CRPS (Sección~\ref{metricas-intervalos-densidad}). A esas métricas se añaden dos más. La primera es el error medio con signo, una medida de sesgo direccional (Sección~\ref{sesgo-pronostico}), junto con su versión restringida a los picos. Se incluye porque en una empresa de agua no cuesta lo mismo sobreestimar la demanda que subestimarla. La segunda, solo para la comparación entre datasets de escalas muy distintas de la Sección~\ref{validacion-cross-utility}, son el error porcentual simétrico y el error absoluto escalado frente a un modelo de persistencia, ya que el MAPE es frágil en ese caso.
+
+Cada métrica se reporta en tres vistas, no en una sola. La media entre particiones, adecuada para el MAE. La desviación entre particiones, que distingue un resultado consistente de otro con media parecida, pero mucho más variable. Y el cálculo agregado, que concatena las observaciones de todas las particiones antes de calcular la métrica una sola vez, la forma correcta de obtener un percentil fiable. La Tabla~\ref{tab:parametros-experimentales} reúne los parámetros de configuración citados a lo largo del capítulo.
+
+\begin{table}[ht!]
+\centering
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Parámetro} & \textbf{Valor} \\ \midrule
+Horizonte de predicción principal & 24 horas \\
+Horizontes adicionales (reentreno mensual) & 72 y 168 horas \\
+Tramo de prueba de cada partición & 30 días (720 horas) \\
+Separación entre entrenamiento y prueba & 24 horas \\
+Particiones del diseño de reentreno mensual & 12 (aprox.) \\
+Semilla determinista del proyecto & 42 \\
+Nivel de cobertura de la capa probabilística ($\alpha$) & 0.1 (0.2 para TimesFM) \\
+Longitud de contexto de los TSFM & 512 observaciones \\
+Ventana de calibración de la transferencia geográfica & 504 horas (tres semanas) \\
+Periodo cubierto por el dataset alemán & enero de 2016 a abril de 2021 \\
+Periodo cubierto por BWDF & enero de 2021 a marzo de 2023 \\ \bottomrule
+\end{tabular}
+\caption[Parámetros de configuración del experimento]{\textbf{Parámetros de configuración citados a lo largo de este capítulo.}}
+\label{tab:parametros-experimentales}
+\end{table}
+
+\section{Selección del modelo de referencia}
+\label{seleccion-modelo-referencia}
+
+La elección del modelo de referencia de la fase 1 sigue cuatro pasos. Un cribado amplio de familias de modelos. Un análisis de importancia de variables hecho para cada modelo. Un barrido del número de variables, también por modelo. Y un reajuste profundo de los finalistas, del que sale la configuración que se lleva a las secciones siguientes.
+
+\subsection{Cribado de once familias de modelos}
+\label{cribado-once-familias}
+
+El primer paso compara \textbf{once familias de modelos}. Tres de tipo \emph{boosting} (XGBoost, LightGBM y \emph{Gradient Boosting}), tres de tipo \emph{bagging} (Random Forest, Extra Trees e HistGB), tres modelos lineales regularizados (Ridge, Elastic Net y \emph{Linear SVR}), los vecinos más próximos (\acrshort{knn}) y una red neuronal densa (\acrshort{mlp}). El propósito es respaldar con datos la elección de un \emph{ensemble} de tipo \emph{gradient boosting}, habitual en la literatura de demanda de agua, en lugar de darla por buena de partida.
+
+Cada modelo se ajusta con Optuna bajo el mismo protocolo. Un muestreador, \acrfull{tpe}, que a partir de los resultados ya observados modela qué regiones del espacio de hiperparámetros son más prometedoras. Una semilla fija. Un número mínimo de iteraciones antes de permitir la parada. Y una parada temprana cuando varias iteraciones seguidas no mejoran el mejor valor, en lugar de un tope fijo igual para todos los modelos.
+
+La siguiente comparación se ejecuta sobre las 45 variables, con el mismo tratamiento para los once modelos, en una versión ligera del diseño de reentreno mensual, con seis particiones en lugar de doce y un presupuesto de búsqueda menor. La Tabla~\ref{tab:cribado-once} recoge el resultado. Ningún modelo de \emph{gradient boosting} encabeza el error medio. La red neuronal densa queda primera, empatada con XGBoost en error medio, pero con un error en picos mucho menor y casi sin sesgo. El test de Wilcoxon la marca como distinguible de XGBoost ($p=0.028$), aunque la diferencia, de 0.2 m\textsuperscript{3}/h, es irrelevante en la práctica. El mismo test no la distingue de Extra Trees ($p=0.529$). Los tres modelos lineales tienen el peor error medio de todos, pero un error en picos muy por debajo del de los árboles, con casi ningún sesgo. No sirven como referencia, aunque el dato es interesante para la discusión. El problema de un modelo lineal aquí no es que no capture el patrón, es que no captura su amplitud.
+
+\begin{table}[ht!]
+\centering
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Modelo} & \textbf{MAE (m\textsuperscript{3}/h)} & \textbf{Error en picos p95 (m\textsuperscript{3}/h)} & \textbf{Sesgo medio (m\textsuperscript{3}/h)} \\ \midrule
+\textbf{MLP} & \textbf{253.4} & \textbf{531.4} & $\mathbf{-12.6}$ \\
+XGBoost & 253.6 & 830.0 & $-77.9$ \\
+Extra Trees & 255.8 & 781.8 & $-69.6$ \\
+HistGB & 257.0 & 776.1 & $-71.3$ \\
+LightGBM & 258.0 & 831.9 & $-81.4$ \\
+Random Forest & 260.1 & 763.7 & $-60.3$ \\
+Gradient Boosting & 272.3 & 873.1 & $-93.9$ \\
+KNN & 289.4 & 884.3 & $-120.6$ \\
+Linear SVR & 312.5 & 646.9 & $-14.6$ \\
+Elastic Net & 314.7 & 665.9 & $-16.4$ \\
+Ridge & 315.4 & 663.4 & $-15.5$ \\ \bottomrule
+\end{tabular}
+\caption[Cribado de once familias de modelos]{\textbf{Cribado de once familias de modelos, 45 variables, diseño de reentreno mensual con seis particiones, semilla 42. Cálculo agregado sobre todas las particiones.}}
+\label{tab:cribado-once}
+\end{table}
+
+\subsection{Análisis de importancia de variables por modelo}
+\label{analisis-importancia-variables}
+
+Aunque en la muestra anterior hayan sido usadas las 45 variables para cada modelo, reducir ese número según su importancia, mejora los resultados mostrados para cada uno de los modelos. Con el fin de realizarlo correctamente, cada modelo necesita su propio orden de importancia. Un orden derivado de un árbol de decisión no tiene por qué servir para una red neuronal. En consecuencia, para los once modelos se calcula una importancia por permutación, que es agnóstica al modelo y sirve de base de comparación común. Mide cuánto empeora el error cuando los valores de una variable se barajan al azar. Para los modelos basados en árboles se calcula además una importancia SHAP con TreeSHAP (Sección~\ref{interpretabilidad-shap}). Para la red neuronal densa se usa una aproximación de SHAP por muestreo. Todo ranking se calcula solo sobre datos de la región de entrenamiento, nunca sobre los tramos de prueba de la validación.
+
+El resultado confirma la hipótesis que motivó el paso. El orden de la red neuronal densa es genuinamente distinto al de los árboles. En los árboles encabezan siempre el rezago de una semana, la hora del día y los rezagos de una y de veinticuatro horas. En la red neuronal encabezan el día de la semana, su codificación cíclica y el indicador de fin de semana, es decir, las variables de calendario y no los rezagos. Usar el orden de un árbol para seleccionar las variables de la red neuronal le habría quitado justo lo que más usa. El modelo HistGB se queda solo con la importancia por permutación, porque su construcción por histogramas no encaja de forma limpia con TreeSHAP.
+
+\subsection{Número de variables y modelos de referencia}
+\label{numero-variables-modelo}
+
+Con el orden de importancia por permutación de cada modelo, se ajusta cada uno con Optuna a cada número de variables de una rejilla que va de 13 a 45 en saltos de 2 en 2. La Tabla~\ref{tab:barrido-k} recoge la curva de los tres modelos que llegan al final. El error mínimo de cada uno cae bastante por debajo de las 45 variables. La red neuronal densa lo alcanza con 29 variables, XGBoost y HistGB con 17.
+
+\begin{table}[ht!]
+\centering
+\begin{tabular}{@{}cccc@{}}
+\toprule
+\textbf{Número de variables} & \textbf{XGBoost} & \textbf{HistGB} & \textbf{MLP} \\ \midrule
+13 & 256.2 & 257.6 & 251.4 \\
+17 & \textbf{250.2} & \textbf{251.6} & 248.4 \\
+21 & 254.1 & 255.2 & 249.9 \\
+25 & 256.3 & 252.7 & 247.1 \\
+29 & 261.2 & 256.5 & \textbf{242.5} \\
+33 & 256.2 & 257.2 & 249.7 \\
+37 & 253.3 & 256.7 & 247.2 \\
+41 & 255.5 & 253.7 & 248.4 \\ \bottomrule
+\end{tabular}
+\caption[Barrido por número de variables]{\textbf{MAE (m\textsuperscript{3}/h) del barrido por número de variables, cada modelo con su propio orden de importancia, una búsqueda de hiperparámetros por punto, versión ligera del diseño de reentreno mensual con seis particiones.}}
+\label{tab:barrido-k}
+\end{table}
+
+El barrido usa seis particiones y una sola búsqueda de hiperparámetros por punto, insuficiente para decidir por sí solo. Las cuatro configuraciones candidatas, red neuronal densa, XGBoost, HistGB y Extra Trees, se reevalúan con cinco semillas sobre las doce particiones completas, sin lanzar ninguna búsqueda nueva. Ahí la ventaja de error medio de la red neuronal se evapora. Los cuatro modelos caen entre 229 y 232 metros cúbicos por hora. La propia variación de la red neuronal al cambiar de semilla es mayor que las diferencias entre modelos. En error medio los cuatro empatan. Lo que sí se sostiene de la red neuronal es lo otro. Su error en picos ronda 496 frente a los 590 a 630 de los árboles. Su sesgo es notablemente menor. Los árboles, a cambio, son mucho más estables entre semillas.
+
+A partir de esa comprobación se eligieron tres finalistas, no uno. La \textbf{red neuronal densa} entra porque es la única que no arrastra el sesgo de infraestimación de los picos que tienen los árboles. Para un trabajo centrado en los picos de demanda, esa es la diferencia que importa. \textbf{XGBoost} entra como el árbol de referencia estándar en la literatura de demanda de agua, con un camino nativo hacia la regresión cuantílica que necesita la capa probabilística. \textbf{HistGB} entra porque es el árbol con mejor error en picos y porque tiene su propio modelo cuantílico, así que no es una copia redundante de XGBoost. Extra Trees, con el mejor error medio bruto del barrido, se queda fuera del trío por tener el peor sesgo de todos y no disponer de modelo cuantílico. Se reporta en la comparativa, pero no avanza.
+
+\subsection{Reajuste profundo de los finalistas}
+\label{reajuste-finalistas}
+
+Los tres finalistas, cada uno con su número de variables congelado, se reajustan con una búsqueda de hiperparámetros más larga sobre las doce particiones completas, con la semilla determinista del proyecto. Para los dos árboles se prueban además dos variantes del objetivo de entrenamiento. La primera sobre el logaritmo de la demanda. La segunda penaliza de forma explícita el error en los picos, para comprobar si con el objetivo adecuado los árboles igualan a la red neuronal en ese terreno.
+
+El resultado, detallado en el Capítulo~\ref{resultados-y-discusion}, deja tres conclusiones. La red neuronal es la que más gana con la búsqueda larga. Pasa a empatar o ganar ligeramente también en error medio, no solo en picos y sesgo. El objetivo logarítmico empeora en todo, porque comprime los valores altos que son justo donde hay que acertar. Y el objetivo sensible a picos reduce algo el error en picos de los árboles, pero sube su error medio. Aun así se quedan lejos de la red neuronal. La ventaja de la red neuronal en los picos es estructural. Un árbol de regresión predice la media de sus hojas y suaviza los extremos, mientras que una red con activaciones no lineales representa mejor la cola alta de la distribución.
+
+La configuración congelada de cada finalista, la de la búsqueda larga con objetivo directo y semilla determinista, es la que alimenta las secciones siguientes, los dos diseños de backtest, la agregación a volumen, la capa probabilística y la validación de transferencia.
+
+\section{Capa de predicción probabilística}
+\label{capa-probabilistica}
+
+La capa probabilística de la fase 1 se construye sobre los tres finalistas, sin elegir entre ellos de antemano. Para XGBoost y HistGB sigue el esquema de \emph{conformalized quantile regression} (CQR) de la Sección~\ref{conformal-prediction}. XGBoost admite un objetivo nativo de cuantiles múltiples, así que su modelo cuantílico de base ajusta los tres cuantiles necesarios, inferior, mediana y superior, en una sola llamada. HistGB solo admite un cuantil por instancia, así que se ajustan tres instancias y se combinan bajo la misma interfaz. La calibración conformal es aritmética pura sobre los residuos del conjunto de calibración, sin depender de ninguna librería de aprendizaje automático.
+
+La red neuronal densa no dispone de regresión cuantílica nativa. Para ella se usa un intervalo conformal de anchura constante sobre su predicción puntual ya ajustada. Ese intervalo tiene la misma garantía de cobertura marginal que el de los otros dos modelos, pero no se adapta a la incertidumbre local de cada instante. Esa diferencia es en sí un resultado, que el Capítulo~\ref{resultados-y-discusion} recoge.
+
+La calibración se realiza sobre un tramo cronológico reservado al final de los datos de entrenamiento de cada partición. Este tramo se mantiene separado del resto y no se selecciona de forma aleatoria, de modo que se respeta en todo momento la estructura temporal del experimento. Antes de incorporarla al diseño final, la calibración se verificó sobre datos sintéticos, comprobando que la cobertura obtenida sobre datos no vistos se aproximaba a la cobertura nominal, es decir, a la proporción de casos en los que se espera que el intervalo contenga el valor real según el nivel de confianza elegido. Por ejemplo, un intervalo con una cobertura nominal del 90\% debería contener el valor observado aproximadamente nueve de cada diez veces. Los hiperparámetros de esta capa se ajustan minimizando el CRPS agregado, una métrica que evalúa conjuntamente la calibración y la anchura de los intervalos de predicción. Al igual que en la selección de los modelos de referencia (Sección~\ref{seleccion-modelo-referencia}), el ajuste se repite con varias semillas para comprobar que los resultados no dependen de una única inicialización.
+
+\section{Validación de transferencia geográfica}
+\label{validacion-cross-utility}
+
+La validación de transferencia geográfica aplica los tres finalistas, ajustados sobre el dataset alemán y sin ningún reentrenamiento, al dataset BWDF. Es la situación \emph{zero-shot} de la Sección~\ref{generalizacion-transferencia-dominios}. Cada modelo entra con su conjunto de variables congelado. Aquí no hay ninguna ventana de entrenamiento que hacer crecer. El modelo está fijo y cada observación de BWDF cuenta como dato de evaluación. El calendario de festivos se recalcula para Italia, como ocurriría en un despliegue real sobre una red nueva. De las diez DMA de BWDF, una no aporta ninguna fila válida. Su tramo continuo más largo no cubre la ventana histórica que exigen algunas variables, así que se excluye y la validación se hace sobre las nueve restantes.
+
+El resultado obtenido es un fallo de transferencia mucho mayor de lo previsible por una simple diferencia entre ciudades. La causa está en la escala. La demanda media del distrito alemán y el caudal medio de cada DMA de BWDF difieren en varios órdenes de magnitud. Frente a esto se plantean dos mitigaciones, aplicadas en ese orden y solo si la anterior no basta. La primera, más barata, corrige únicamente la escala de la predicción a partir de una ventana breve de calibración en el dominio de destino, sin tocar ningún parámetro del modelo. La segunda continúa el entrenamiento del modelo sobre esa misma ventana. Esta última solo se sostiene sobre XGBoost, así que HistGB queda fuera de ella.
+
+De este mismo diseño sale un indicador de horizonte. Con los modelos entrenados por separado a 24, 72 y 168 horas se mide cuánto crece el error respecto al horizonte de 24 horas, tanto para los modelos como para la persistencia estacional.
+
+\section{Extensión con \emph{foundation models} de series temporales}
+\label{extension-tsfm}
+
+La fase 2 extiende el enfoque clásico con \emph{foundation models} de series temporales (TSFM), introducidos en la Sección~\ref{foundation-models-series-temporales}. Reutiliza el esquema de evaluación de la fase 1, con las mismas particiones y las mismas métricas, adaptado a un modelo que no se reentrena con los datos del trabajo. Las particiones de las dos fases no coinciden exactamente fila a fila. La tabla de variables pierde las primeras filas de cada serie al necesitar historial previo, mientras que un TSFM parte de la serie cruda. El desfase resultante es de dos o tres días sobre un periodo de varios años, así que no compromete la comparación entre fases. En lugar de la tabla de variables, un TSFM recibe el historial reciente de la serie y devuelve varios cuantiles de la predicción en una sola llamada, cubriendo a la vez el pronóstico puntual y el de intervalos.
+
+Los tres modelos seleccionados están registrados bajo licencias utilizables. Dos con licencia permisiva y el tercero con una licencia que prohíbe el uso comercial, pero permite la investigación académica, lo que encaja con este TFM. Los tres candidatos son Chronos, TimesFM y Moirai. Cada integración se comprueba contra el comportamiento real de la librería, no contra su documentación. Chronos nombra su parámetro de horizonte de forma distinta a la convención que usa el resto del trabajo. TimesFM devuelve siempre un conjunto fijo de nueve cuantiles igualmente espaciados, sin opción de pedir directamente otros, así que se evalúa con un nivel de cobertura algo distinto al de los demás modelos. Moirai no devuelve cuantiles de forma directa, sino trayectorias simuladas de las que se extrae cualquier cuantil.
+
+\subsection{Evaluación \emph{zero-shot} y horizontes largos}
+\label{tsfm-zeroshot-horizontes}
+
+Con los tres adaptadores construidos y verificados de extremo a extremo, se ejecutan dos evaluaciones \emph{zero-shot}. La primera sobre el dataset alemán, a origen rodante sobre el último año, con el mismo tramo de prueba de 30 días de la fase 1. La segunda sobre las DMA de BWDF, sin ninguna adaptación al nuevo dominio, con el mismo protocolo que la Sección~\ref{validacion-cross-utility}. En BWDF, el error escalado se mide siempre frente a una persistencia de 24 horas, la misma que usan los modelos clásicos, para que las cifras sean comparables.
+
+La evaluación se repite después a 72 y 168 horas, solo con Chronos y TimesFM, los dos con mejor comportamiento a 24 horas. Es el mismo abanico de horizontes que la evaluación de los modelos clásicos sobre el dataset alemán. La transferencia a BWDF sí se mantiene a 72 y 168 horas para los TSFM, mientras que para los modelos clásicos no se extiende, porque su transferencia falla ya a 24 horas por el problema de escala, que no depende del horizonte. Chronos y Moirai muestrean de forma interna sin fijar una semilla, así que sus resultados se reportan como media y desviación sobre tres ejecuciones, con el punto de control recargado desde cero en cada una. TimesFM es determinista.
+
+\subsection{Ajuste ligero}
+\label{tsfm-fewshot}
+
+TimesFM, en su forma de uso más simple, no expone ningún mecanismo de entrenamiento. El marco general del que forma parte sí ofrece uno oficial, pero el punto de control concreto empleado aquí no carga por esa vía sin convertir sus pesos a otro formato. Moirai tiene un mecanismo de ajuste oficial, pero exige construir la canalización de datos completa de su librería, un esfuerzo desproporcionado para lo que este experimento necesita comprobar. Chronos, en cambio, es por dentro una arquitectura de las habituales en procesamiento del lenguaje, con un procedimiento de entrenamiento estándar y bien documentado. Es el único candidato viable.
+
+El ajuste ligero de Chronos se prueba en las dos direcciones. Sobre el dataset alemán, continuando su entrenamiento con las ventanas del año de entrenamiento. Y sobre cada DMA de BWDF, continuando su entrenamiento sobre las primeras 512 horas de cada sector, la longitud de contexto del propio modelo y una cifra próxima, aunque no idéntica, a las tres semanas (504 horas) que usa la recalibración de escala de la Sección~\ref{validacion-cross-utility}. En los dos casos el propio experimento vuelve a calcular la evaluación \emph{zero-shot} sobre exactamente los mismos orígenes que la versión con ajuste, de modo que las dos ramas se comparan sin ninguna diferencia de ventana temporal. La configuración de ajuste se fija sobre un único sector. Una variante suave, con pocos pasos de entrenamiento y tasa de aprendizaje baja, apenas cambia el resultado. Una más agresiva reduce la pérdida de entrenamiento, pero empeora la evaluación, el mismo sobreajuste ya visto con los modelos clásicos. El experimento completo usa la variante suave.
+
+Como en la capa probabilística, la conclusión de la fase se apoya en modelos cuyo muestreo interno varía entre ejecuciones idénticas, así que las evaluaciones \emph{zero-shot} y el ajuste ligero de Chronos y Moirai se repiten tres veces, con el punto de control recargado desde cero en cada una, para reportar media y desviación en lugar de un único valor. La longitud de contexto empleada y algunos hiperparámetros fijados sin un barrido propio se documentan como limitaciones en el Capítulo~\ref{limitaciones-y-futuro}.
