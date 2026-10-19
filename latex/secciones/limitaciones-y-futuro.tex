@@ -5,7 +5,7 @@
 \chapter[Limitaciones y perspectivas de futuro]{Limitaciones y\\ perspectivas de futuro}
 \label{limitaciones-y-futuro}
 
-Este trabajo se ha desarrollado dentro de un alcance y un presupuesto de tiempo concretos. Este capítulo recoge, de forma breve, las limitaciones ya identificadas en los capítulos anteriores y las líneas de continuación que se derivan de ellas.
+Este trabajo se ha desarrollado dentro de un alcance y un presupuesto de tiempo concretos. Este capítulo recoge, de forma breve, las limitaciones identificadas y las líneas de continuación que se derivan de ellas.
 
 \section*{Limitaciones}
 
@@ -14,7 +14,7 @@ Este trabajo se ha desarrollado dentro de un alcance y un presupuesto de tiempo 
   \item El año de test del diseño de reentreno mensual cae íntegramente dentro del periodo de restricciones por la pandemia de COVID-19 en Alemania, el único tramo de doce meses seguidos que la serie permite tapizar por completo. Es la lectura de un periodo atípico, no de un año normal.
   \item El diseño de envejecimiento usa dos anclajes con conjuntos de entrenamiento de tamaño distinto, porque anclar la evaluación antes del inicio de las restricciones obliga a un conjunto inicial más pequeño. El efecto del periodo evaluado y el del tamaño del entrenamiento quedan mezclados. No es un experimento perfectamente controlado.
   \item El barrido por número de variables usa seis particiones y una única búsqueda de hiperparámetros por punto. La comprobación con varias semillas sobre las doce particiones completas solo se aplicó después, sobre las combinaciones mejor situadas, no sobre toda la curva.
-  \item El orden de importancia de las variables de cada modelo se calcula siempre por permutación. Para los modelos de árbol se calcula además con SHAP, pero no para todos. El modelo HistGB se queda solo con la importancia por permutación, porque su construcción por histogramas no encaja de forma limpia con TreeSHAP.
+  \item El orden de importancia de las variables de cada modelo se calcula siempre por permutación. Para los modelos de árbol se calcula además con SHAP, pero no para todos. El modelo HistGB se queda solo con la importancia por permutación, porque su construcción por histogramas no se integra de manera directa con TreeSHAP.
   \item Varios hiperparámetros de la fase 2 se fijaron en valores razonables de la literatura o por paridad entre modelos, sin un barrido propio como el de la fase 1. Entre ellos, la longitud de contexto de 512 observaciones, que coincide con el límite real de Chronos y Moirai, pero deja a TimesFM muy por debajo de su capacidad. El resultado de TimesFM podría no representar su mejor desempeño posible en \emph{zero-shot}.
   \item La cobertura empírica de la capa probabilística de la fase 1 se calcula sobre bloques largos de horas fuertemente autocorreladas, así que su tamaño de muestra efectivo es mucho menor que el número de horas y no permite distinguir con precisión entre niveles de cobertura cercanos.
   \item La garantía de cobertura de esa capa probabilística se comprobó sobre datos sintéticos y sobre la validación del dataset alemán. No se evaluó si esa cobertura se mantiene al transferir el modelo a BWDF.

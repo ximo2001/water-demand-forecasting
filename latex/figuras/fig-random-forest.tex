@@ -1,0 +1,23 @@
+% Figura: esquema de Random Forest (bagging + subconjunto aleatorio de variables)
+\begin{tikzpicture}[
+  caja/.style={draw, rounded corners, fill=gray!10, align=center, font=\small, minimum height=0.9cm, inner sep=4pt},
+  arbol/.style={draw, fill=green!12, regular polygon, regular polygon sides=3, minimum size=1.3cm, inner sep=0pt, font=\small},
+  pred/.style={draw, fill=orange!15, align=center, font=\small, minimum height=0.7cm, inner sep=3pt},
+  flecha/.style={-stealth, thick}
+]
+\node[caja, minimum width=5.5cm] (datos) at (0,0) {Datos de entrenamiento};
+\foreach \x/\i/\lab in {-4.5/1/1, -1.5/2/2, 4.5/B/B} {
+  \node[caja] (m\i) at (\x,-1.8) {Muestra\\\emph{bootstrap} \lab};
+  \node[arbol] (a\i) at (\x,-3.6) {};
+  \node[font=\scriptsize, anchor=west] at (\x+0.75,-3.75) {Árbol \lab};
+  \node[pred] (p\i) at (\x,-5.3) {$\hat{y}_{\lab}$};
+  \draw[flecha] (datos.south) -- (m\i.north);
+  \draw[flecha] (m\i.south) -- (a\i.north);
+  \draw[flecha] (a\i.south) -- (p\i.north);
+}
+\node at (1.5,-1.8) {$\cdots$};
+\node at (1.5,-3.6) {$\cdots$};
+\node at (1.5,-5.3) {$\cdots$};
+\node[caja, fill=orange!25] (media) at (0,-7.1) {$\displaystyle \hat{y} = \frac{1}{B}\sum_{b=1}^{B} \hat{y}_b$};
+\foreach \i in {1,2,B} { \draw[flecha] (p\i.south) -- (media.north); }
+\end{tikzpicture}

@@ -112,6 +112,10 @@
 \usepackage[authoryear,sort&compress]{natbib}
 \usepackage{hypernat}
 \setcitestyle{authoryear}
+\renewcommand\bibsection{%
+  \chapter*{\bibname}%
+  \markboth{\MakeUppercase{\bibname}}{\MakeUppercase{\bibname}}%
+}
 
 \usepackage[pdftex,plainpages=false,pdfpagelabels]{hyperref}
 

@@ -1,6 +1,6 @@
 MAINDOC = memoria
 FINALPDF = TFM_SANZTORNERO-XIMO.pdf
-DOCS = $(wildcard *.tex secciones/*.tex tablas/*.tex algoritmos/*.tex)
+DOCS = $(wildcard *.tex secciones/*.tex tablas/*.tex algoritmos/*.tex figuras/*.tex)
 DVIFILE = $(patsubst %,%.dvi,$(MAINDOC))
 PSFILE = $(patsubst %,%.ps,$(MAINDOC))
 PDFFILE = $(patsubst %,%.pdf,$(MAINDOC))

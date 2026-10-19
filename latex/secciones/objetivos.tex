@@ -5,7 +5,19 @@
 \chapter{Objetivos}
 \label{objetivos}
 
-El objetivo general de este trabajo fin de máster es desarrollar y evaluar modelos de aprendizaje automático para la predicción de la demanda de agua potable en entornos urbanos a distintos horizontes temporales. Para ello se combina un enfoque clásico con una extensión basada en \emph{foundation models} de series temporales. El primero se apoya en varios modelos de referencia, elegidos de forma empírica entre varias familias y dotados de salida probabilística. Ambos enfoques se evalúan frente a dos conjuntos de datos independientes.
+Los vacíos de investigación identificados en el capítulo anterior, la transferencia entre redes de distribución y la aplicación de \emph{foundation models} de series temporales a la demanda de agua urbana, orientan el planteamiento de este trabajo. En este capítulo se describen el objetivo general y los objetivos específicos que se derivan de él y que estructuran el desarrollo de la memoria.
+
+\section{Objetivo general}
+\label{objetivo-general}
+
+El objetivo general de este trabajo fin de máster es desarrollar y evaluar modelos de aprendizaje automático para la predicción de la demanda de agua potable en entornos urbanos a distintos horizontes temporales.
+
+Para ello se combina un enfoque clásico con una extensión basada en \emph{foundation models} de series temporales. El primero se apoya en varios modelos de referencia, elegidos de forma empírica entre varias familias y dotados de salida probabilística. Ambos enfoques se evalúan frente a dos conjuntos de datos independientes.
+
+\section{Objetivos específicos}
+\label{objetivos-especificos}
+
+A partir del objetivo general se generan los siguientes objetivos específicos:
 
 \medskip
 \begin{enumerate}[label=\destacado{\arabic*.}]
@@ -18,6 +30,4 @@ El objetivo general de este trabajo fin de máster es desarrollar y evaluar mode
   \item Validar la capacidad de generalización de los modelos de referencia sobre un segundo conjunto de datos independiente.
   \item Aplicar \emph{foundation models} de series temporales a la predicción de demanda de agua en modo \emph{zero-shot} y, cuando resulte viable, con ajuste ligero (\emph{few-shot}).
   \item Comparar los resultados de los modelos clásicos y de los \emph{foundation models} mediante métricas de error globales y en picos de demanda.
-  \item Identificar las limitaciones del trabajo.
-  \item Proponer líneas futuras de investigación.
 \end{enumerate}
