@@ -56,7 +56,17 @@ class MoiraiForecaster(TimeSeriesFoundationModel):
         dataset = PandasDataset({"series": series}, freq=_DUMMY_FREQ)
         # One series in, one forecast out — same one-call-per-series shape as the other adapters.
         forecast = next(iter(self._predictor.predict(dataset)))
-        return {q: forecast.quantile(q) for q in quantiles}
+        # The predictor was compiled for a fixed `prediction_length` and ignores `horizon`: return
+        # the first `horizon` steps, and refuse a predictor too short to reach them rather than
+        # hand back fewer steps than were asked for.
+        values = {q: np.asarray(forecast.quantile(q)) for q in quantiles}
+        available = min(len(v) for v in values.values())
+        if available < horizon:
+            raise ValueError(
+                f"Moirai predictor returns {available} steps, {horizon} requested: build it with "
+                f"load_moirai_predictor(prediction_length >= {horizon})"
+            )
+        return {q: v[:horizon] for q, v in values.items()}
 
 
 def load_moirai_predictor(
@@ -71,8 +81,9 @@ def load_moirai_predictor(
     """Downloads (or reuses the local Hugging Face cache for) a pretrained Moirai module, wraps it
     in a `MoiraiForecast` and compiles a predictor for a fixed `context_length`/`prediction_length`
     — kept separate from `MoiraiForecaster` for the same reason as the other two loaders.
-    `prediction_length=24` matches this project's fixed horizon throughout Fase 1/2, so the
-    predictor is built once and reused across every split. `target_dim`/`feat_dynamic_real_dim`/
+    The predictor is built once and reused across every split, so `prediction_length` must cover
+    the longest forecast requested from it: with a purge gap that is `gap + horizon` (see
+    `evaluate_foundation_model`), not just `horizon`. `target_dim`/`feat_dynamic_real_dim`/
     `past_feat_dynamic_real_dim` are all fixed at 0/1 because this project only ever feeds Moirai
     the raw univariate target history, no extra covariates.
     """
