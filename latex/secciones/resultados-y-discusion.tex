@@ -200,19 +200,19 @@ La Tabla~\ref{tab:resultados-tsfm-alemania} resume la evaluación \emph{zero-sho
 MLP (clásico) & \textbf{227.2} & 491 & $-33$ & --- & --- \\
 XGBoost (clásico) & 228.4 & 618 & $-49$ & 0.887 & \textbf{74.9} \\
 Naive diario & 294.8 & \textbf{429} & $\mathbf{+0.4}$ & --- & --- \\
-TimesFM (\emph{zero-shot}) & 296.7 & 529 & $-13$ & 0.655 & 154.4 \\
-Chronos (\emph{zero-shot}) & $310.0 \pm 0.1$ & $567 \pm 1$ & $-6$ & 0.599 & $134.7 \pm 1.5$ \\
-Moirai (\emph{zero-shot}) & $351.6 \pm 0.3$ & $836 \pm 2$ & $-137$ & 0.883 & $100.4 \pm 0.1$ \\ \bottomrule
+TimesFM (\emph{zero-shot}) & 242.4 & 542 & $-14$ & 0.773 & 115.6 \\
+Chronos (\emph{zero-shot}) & 252.9 & 569 & $-19$ & 0.678 & 93.9 \\
+Moirai (\emph{zero-shot}) & 337.0 & 825 & $-116$ & 0.916 & 100.7 \\ \bottomrule
 \end{tabular}
-\caption[Predicción zero-shot sobre el dataset alemán]{\textbf{Predicción \emph{zero-shot} sobre el dataset alemán, 365 orígenes, ventanas de test de 30 días. MAE en m\textsuperscript{3}/h. Chronos y Moirai con media $\pm$ desviación entre tres ejecuciones, TimesFM es determinista. Nivel de cobertura nominal $\alpha=0.1$ para Chronos y Moirai, $\alpha=0.2$ para TimesFM.}}
+\caption[Predicción zero-shot sobre el dataset alemán]{\textbf{Predicción \emph{zero-shot} sobre el dataset alemán, 365 orígenes, ventanas de test de 30 días. MAE en m\textsuperscript{3}/h. Chronos y Moirai muestrean sin semilla fija y se dan con una ejecución, TimesFM es determinista. Nivel de cobertura nominal $\alpha=0.1$ para Chronos y Moirai, $\alpha=0.2$ para TimesFM.}}
 \label{tab:resultados-tsfm-alemania}
 \end{table}
 
-Sobre un año entero de evaluación rodante, con los modelos clásicos reentrenados cada mes, ninguno de los tres TSFM en \emph{zero-shot} supera a la persistencia ingenua. TimesFM, con 297, empata con el naive diario. Chronos y Moirai quedan por debajo. Los modelos clásicos obtienen unos 70 puntos de MAE menos que el mejor de los tres TSFM y una diferencia aún mayor frente a los otros dos. Los TSFM sí tienen poco sesgo, de $-6$ a $-13$ salvo Moirai, pero los intervalos de Chronos y TimesFM cubren muy por debajo de lo nominal, con un PICP de entre 0.60 y 0.65. Los de Moirai se acercan mucho más a la cobertura nominal del 90\%, con un PICP de 0.883, aunque también se quedan un poco por debajo.
+Sobre un año entero de evaluación rodante, TimesFM y Chronos en \emph{zero-shot} superan a la persistencia ingenua. Su MAE es de 242.4 y 252.9, frente a los 292.2 que obtiene el naive diario sobre las mismas horas que puntúan los TSFM. Es un 17\% y un 13\% menos. Moirai, con 337.0, queda por detrás de la persistencia. Los modelos clásicos, reentrenados cada mes, conservan el menor error medio, con 15 puntos de MAE menos que TimesFM. TimesFM y Chronos tienen poco sesgo, de $-14$ y $-19$, frente a los $-116$ de Moirai. Sus errores en picos son mayores que el del MLP y que el de la propia persistencia. Los intervalos de Chronos cubren muy por debajo de su 90\% nominal, con un PICP de 0.678. Los de TimesFM se quedan algo por debajo de su 80\%, con 0.773, y los de Moirai superan ligeramente el 90\%, con 0.916.
 
-La explicación de por qué degradan tanto los TSFM sobre un año está en el propio diseño. Los modelos clásicos se reentrenan cada mes y se adaptan a la estación. Un TSFM en \emph{zero-shot} absorbe toda la variación estacional de una sola vez, sin margen para adaptarse. Y no recibe ninguna de las variables de calendario, así que no distingue festivos ni fines de semana. Es un resultado interesante para el trabajo. Un TSFM en \emph{zero-shot} parece competitivo en una ventana de evaluación estrecha y favorable y no se sostiene en una evaluación rodante de un año.
+La diferencia de 15 puntos no basta para afirmar que ganen los clásicos, porque los dos enfoques no predicen con la misma antelación. El MLP predice cada hora a 25 horas de su último dato y TimesFM, a entre 25 y 48. Cuando el contexto llega hasta el inicio del bloque evaluado y la antelación baja a entre 1 y 24 horas, el MAE sobre las mismas horas es de 212.2 en TimesFM y de 211.3 en Chronos. El 227.2 del MLP cae entre las dos lecturas de cada modelo. Lo que muestran los datos es que ambos enfoques quedan aproximadamente a la par a 24 horas, no que uno supere al otro. Moirai no alcanza a la persistencia en ninguno de los dos casos, con 310.6 en el más favorable. El resultado es interesante para el trabajo, porque TimesFM y Chronos lo consiguen sin reentrenarse y sin recibir ninguna variable de calendario, mientras que los modelos clásicos sí disponen de ambas cosas.
 
-A nivel de volumen la distancia se mantiene. Los TSFM se van a un MAPE diario del 5 al 7\%, frente al 4\% de los modelos clásicos. Moirai arrastra además su sesgo enorme, con una infraestimación del total semanal de más de 22\,000 metros cúbicos.
+A nivel de volumen los modelos clásicos sí mantienen la ventaja. Los TSFM se van a un MAPE diario del 5 al 7\%, frente al 4\% de los modelos clásicos. En el total semanal, TimesFM queda en un 3.0\%, Chronos en un 3.4\% y Moirai en un 5.1\%, frente a un máximo del 2.5\% entre los clásicos. Moirai arrastra además su sesgo, con una infraestimación del total semanal de unos 19\,200 metros cúbicos.
 
 \subsection{Transferencia geográfica \emph{zero-shot} con TSFM}
 \label{resultados-tsfm-cross-utility}
@@ -224,19 +224,19 @@ La Tabla~\ref{tab:resultados-tsfm-bwdf} repite la validación de transferencia c
 \begin{tabular}{@{}lccc@{}}
 \toprule
 \textbf{Modelo} & \textbf{sMAPE} & \textbf{MASE} & \textbf{PICP} \\ \midrule
-TimesFM & \textbf{8.21\%} & \textbf{0.948} & 0.679 \\
-Chronos & $8.59\% \pm 0.06$ & $0.982 \pm 0.006$ & 0.641 \\
-Moirai & $9.37\% \pm 0.02$ & $1.097 \pm 0.003$ & 0.856 \\ \bottomrule
+TimesFM & \textbf{6.94\%} & \textbf{0.750} & 0.799 \\
+Chronos & 7.28\% & 0.770 & 0.753 \\
+Moirai & 8.64\% & 0.999 & 0.914 \\ \bottomrule
 \end{tabular}
-\caption[Transferencia geográfica zero-shot con TSFM]{\textbf{Transferencia geográfica \emph{zero-shot} con TSFM sobre BWDF, media sobre nueve DMA, horizonte 24 h. Chronos y Moirai con media $\pm$ desviación entre tres ejecuciones, TimesFM es determinista. Baseline de MASE: persistencia de 24 h, la misma que para los modelos clásicos.}}
+\caption[Transferencia geográfica zero-shot con TSFM]{\textbf{Transferencia geográfica \emph{zero-shot} con TSFM sobre BWDF, media sobre nueve DMA, horizonte 24 h. Chronos y Moirai muestrean sin semilla fija y se dan con una ejecución, TimesFM es determinista. Baseline de MASE: persistencia de 24 h, la misma que para los modelos clásicos.}}
 \label{tab:resultados-tsfm-bwdf}
 \end{table}
 
-Frente a la Tabla~\ref{tab:resultados-cross-utility}, los tres TSFM transfieren mucho mejor que los modelos clásicos entre el dataset alemán y BWDF. Chronos y TimesFM quedan al nivel de los valores de la persistencia estacional, con un error escalado de 0.95 (TimesFM) y 0.98 (Chronos). Superan su rendimiento en cinco de las nueve DMA, sin haber sido entrenados con ningún dato previo de BWDF. Moirai queda por encima de 1, pero muy lejos de los modelos clásicos, que dan un error escalado de entre 863 y 1\,554 en \emph{zero-shot} y de entre 3.7 y 7.0 incluso tras recalibrar con datos de la propia DMA.
+Frente a la Tabla~\ref{tab:resultados-cross-utility}, los tres TSFM transfieren mucho mejor que los modelos clásicos entre el dataset alemán y BWDF. TimesFM y Chronos superan a la persistencia estacional, con un error escalado de 0.75 y 0.77. Lo hacen en ocho y en siete de las nueve DMA, sin haber sido ajustados con ningún dato de BWDF. En una de las ocho de TimesFM, la DMA 2, la ventaja es mínima (0.99). Moirai queda al nivel de la persistencia, con un 0.999, y la supera en cuatro de las nueve. Los tres están muy lejos de los modelos clásicos, que dan un error escalado de entre 863 y 1\,554 en \emph{zero-shot} y de entre 3.7 y 7.0 incluso tras recalibrar con datos de la propia DMA.
 
-El valor real del TSFM aquí no es la precisión, es la portabilidad. Se aplica en una red nueva de otro país y genera un pronóstico sensato, a la escala correcta y competitivo con el naive. Un modelo clásico necesita reentreno más recalibración de escala solo para acercarse. Una explicación plausible, no comprobada en este trabajo, es que un TSFM opera internamente sobre la escala de cada ventana de contexto que recibe, en vez de aprender una escala de salida fija como hace un \emph{gradient boosting} entrenado sobre una única serie.
+El valor principal del TSFM aquí es la portabilidad, y en TimesFM y Chronos se suma la precisión. Se aplican en una red nueva de otro país y generan un pronóstico a la escala correcta y mejor que el naive en la mayoría de los sectores. Un modelo clásico necesita reentreno más recalibración de escala solo para acercarse. Una explicación plausible, no comprobada en este trabajo, es que un TSFM opera internamente sobre la escala de cada ventana de contexto que recibe, en vez de aprender una escala de salida fija como hace un \emph{gradient boosting} entrenado sobre una única serie.
 
-Este resultado no garantiza que un TSFM transfiera igual de bien a cualquier otra red. La evidencia procede de un único par de conjuntos de datos, nueve DMA de una sola empresa italiana evaluadas a un horizonte principal de 24 horas. Lo que sí muestra es que, en este caso concreto, un TSFM aplicado sin ningún dato de destino ofrece un pronóstico a la escala correcta y comparable con la persistencia, algo que ningún modelo clásico consigue. Para afirmar que el resultado se generaliza haría falta repetir el mismo protocolo sobre redes de otros países, tamaños y tipos de uso. Mientras tanto, cualquier despliegue sobre una red nueva debería validarse primero frente a una persistencia local durante un periodo de prueba, antes de usar sus predicciones en la operación.
+Este resultado no garantiza que un TSFM transfiera igual de bien a cualquier otra red. La evidencia procede de un único par de conjuntos de datos, nueve DMA de una sola empresa italiana evaluadas a un horizonte principal de 24 horas. Lo que sí muestra es que, en este caso concreto, un TSFM que solo recibe como contexto las últimas 512 horas de cada sector, sin ningún ajuste, ofrece un pronóstico a la escala correcta que en dos de los tres modelos supera a la persistencia, algo que ningún modelo clásico consigue. Para afirmar que el resultado se generaliza haría falta repetir el mismo protocolo sobre redes de otros países, tamaños y tipos de uso. Mientras tanto, cualquier despliegue sobre una red nueva debería validarse primero frente a una persistencia local durante un periodo de prueba, antes de usar sus predicciones en la operación.
 
 Este resultado conecta con el trabajo de \citet{Sun_2026} sobre caudal de ríos, donde el mejor TSFM igualaba, sin superar con claridad, a un modelo específico de dominio evaluado sobre su propio dominio. Aquí el modelo de dominio no se evalúa sobre su dominio de entrenamiento, sino que se le pide transferir a otro país, un escenario para el que un \emph{gradient boosting} entrenado sobre una única serie no está preparado.
 
@@ -250,16 +250,16 @@ De los tres TSFM, solo Chronos resultó viable para un ajuste ligero real. La Ta
 \begin{tabular}{@{}lccc@{}}
 \toprule
 \textbf{Escenario} & \textbf{\emph{Zero-shot}} & \textbf{\emph{Few-shot}} & \textbf{Diferencia} \\ \midrule
-Alemania (MASE) & $1.059 \pm 0.003$ & $1.038 \pm 0.001$ & $-0.020$ \\
-Alemania (MAE, m\textsuperscript{3}/h) & $309.3 \pm 1.0$ & $303.4 \pm 0.4$ & $-5.8$ \\
-BWDF (MASE, media 9 DMA) & $0.982 \pm 0.003$ & $1.002 \pm 0.001$ & $+0.020$ \\
-BWDF (PICP, media 9 DMA) & $0.644 \pm 0.005$ & $0.558 \pm 0.003$ & $-0.086$ \\ \bottomrule
+Alemania (MASE) & 0.867 & 0.801 & $-0.066$ \\
+Alemania (MAE, m\textsuperscript{3}/h) & 253.4 & 234.0 & $-19.5$ \\
+BWDF (MASE, media 9 DMA) & 0.771 & 0.822 & $+0.051$ \\
+BWDF (PICP, media 9 DMA) & 0.750 & 0.624 & $-0.127$ \\ \bottomrule
 \end{tabular}
-\caption[Zero-shot frente a few-shot con Chronos]{\textbf{\emph{Zero-shot} frente a \emph{few-shot} con Chronos, media $\pm$ desviación entre tres ejecuciones. Ambas ramas evaluadas sobre exactamente los mismos orígenes. En Alemania, continuación de entrenamiento sobre el año de entrenamiento. En BWDF, sobre las tres primeras semanas de cada DMA.}}
+\caption[Zero-shot frente a few-shot con Chronos]{\textbf{\emph{Zero-shot} frente a \emph{few-shot} con Chronos, una ejecución. Ambas ramas evaluadas sobre exactamente los mismos orígenes. En Alemania, continuación de entrenamiento sobre el año de entrenamiento. En BWDF, sobre las tres primeras semanas de cada DMA.}}
 \label{tab:resultados-fewshot-tsfm}
 \end{table}
 
-El ajuste ligero no cambia el mensaje. Sobre el dataset alemán mejora el error medio en un 2\%, pero el error escalado sigue por encima de 1. Es decir, sigue sin batir a la persistencia. Y sigue a unos 75 puntos de los modelos clásicos. La pérdida de entrenamiento nunca baja de su rango inicial en los 1\,500 pasos de continuación. Sobre BWDF el efecto es pequeño y no uniforme. El ajuste ligero empeora en seis de las nueve DMA, mejora en dos y queda plana en una, con el empeoramiento medio explicado en gran parte por una sola DMA. Además los intervalos se estrechan y bajan la cobertura, de un PICP medio de 0.64 a 0.56. La lectura correcta no es que el ajuste ligero perjudique de forma uniforme, sino que no ayuda en la mayoría de los casos y empeora en calibración. Chronos en modo \emph{zero-shot} parece estar ya cerca de lo que estas tres semanas de calibración pueden enseñarle. Un ajuste más agresivo, probado a menor escala, redujo la pérdida de entrenamiento, pero empeoró todavía más el resultado, el mismo sobreajuste ya visto con los modelos clásicos.
+El efecto del ajuste ligero depende de la red. Sobre el dataset alemán, con un año de datos para continuar el entrenamiento, mejora el error medio en casi un 8\%, de 253.4 a 234.0. Con ello Chronos amplía su ventaja sobre la persistencia, se sitúa por debajo del MAE de TimesFM en \emph{zero-shot} y se queda a unos 7 puntos del MLP. La cobertura de los intervalos también sube algo, de 0.69 a 0.72, aunque sigue lejos del 90\% nominal. La mejora llega sin que la pérdida de entrenamiento baje de forma clara en los 1\,500 pasos de continuación. Sobre BWDF, con solo tres semanas de datos por sector, ocurre lo contrario. El ajuste ligero empeora el error en siete de las nueve DMA y mejora ligeramente en dos, con el empeoramiento medio explicado en gran parte por dos sectores, la DMA 2 y la DMA 1. El error escalado medio sube de 0.77 a 0.82, todavía por debajo de 1. Además los intervalos se estrechan y pierden cobertura, de un PICP medio de 0.75 a 0.62. La lectura es que Chronos aprovecha un ajuste cuando dispone de un historial largo de la propia red, pero no con las pocas semanas disponibles en una red nueva, donde conviene usarlo en \emph{zero-shot}. Este trabajo no separa el efecto de la cantidad de datos del de la propia red. Un ajuste más agresivo, probado a menor escala, redujo la pérdida de entrenamiento, pero empeoró todavía más el resultado, el mismo sobreajuste ya visto con los modelos clásicos.
 
 \subsection{Horizontes largos}
 \label{resultados-horizonte-largo}
@@ -271,20 +271,20 @@ La Tabla~\ref{tab:resultados-horizonte-largo} extiende la evaluación \emph{zero
 \begin{tabular}{@{}llcccc@{}}
 \toprule
 \textbf{Horizonte} & \textbf{Modelo} & \textbf{MAE (Alemania)} & \textbf{R\textsuperscript{2} (Alemania)} & \textbf{PICP (Alemania)} & \textbf{MASE (BWDF)} \\ \midrule
-24 h & Chronos & 310.0 & 0.836 & 0.599 & 0.982 \\
-24 h & TimesFM & \textbf{296.7} & \textbf{0.857} & 0.655 & \textbf{0.948} \\
-72 h & Chronos & 331.9 & 0.817 & 0.564 & 0.979 \\
-72 h & TimesFM & \textbf{312.1} & \textbf{0.841} & 0.669 & \textbf{0.951} \\
-168 h & Chronos & 351.4 & 0.798 & 0.490 & 1.026 \\
-168 h & TimesFM & \textbf{327.2} & \textbf{0.825} & 0.692 & \textbf{0.995} \\ \bottomrule
+24 h & Chronos & 252.9 & 0.896 & 0.678 & 0.770 \\
+24 h & TimesFM & \textbf{242.4} & \textbf{0.908} & 0.773 & \textbf{0.750} \\
+72 h & Chronos & 269.5 & 0.882 & 0.603 & 0.797 \\
+72 h & TimesFM & \textbf{254.7} & \textbf{0.896} & 0.774 & \textbf{0.778} \\
+168 h & Chronos & 286.8 & 0.866 & 0.536 & 0.836 \\
+168 h & TimesFM & \textbf{269.9} & \textbf{0.882} & 0.785 & \textbf{0.815} \\ \bottomrule
 \end{tabular}
-\caption[Degradación del error con el horizonte]{\textbf{Degradación del error con el horizonte, Chronos y TimesFM, protocolo de 30 días. MAE, R\textsuperscript{2} y PICP sobre Alemania, cálculo agregado sobre unos 360 orígenes. MASE de BWDF, media sobre nueve DMA. Chronos: media entre tres ejecuciones, TimesFM es determinista.}}
+\caption[Degradación del error con el horizonte]{\textbf{Degradación del error con el horizonte, Chronos y TimesFM, protocolo de 30 días. MAE, R\textsuperscript{2} y PICP sobre Alemania, cálculo agregado sobre unos 360 orígenes. MASE de BWDF, media sobre nueve DMA. Chronos: una ejecución, TimesFM es determinista.}}
 \label{tab:resultados-horizonte-largo}
 \end{table}
 
-La Figura~\ref{fig:degradacion-horizonte} representa esa degradación en los dos conjuntos de datos. El error crece de forma gradual. En el dataset alemán, Chronos pasa de un MAE de 310 a 24 horas a 351 a 168 horas y TimesFM de 297 a 327. Es una degradación relativa mucho menor que la de los modelos clásicos, que a 168 horas apenas superan a la persistencia. La razón es que un TSFM en \emph{zero-shot} ya había capturado toda la estacionalidad a 24 horas, así que alargar el horizonte no le añade error nuevo. El coeficiente de determinación se mantiene en torno a 0.80 incluso a una semana vista. La cobertura de los intervalos de Chronos sí se degrada con el horizonte, de 0.60 a 0.49, mientras que la de TimesFM se mantiene en torno a 0.67.
+La Figura~\ref{fig:degradacion-horizonte} representa esa degradación en los dos conjuntos de datos. El error crece de forma gradual. En el dataset alemán, Chronos pasa de un MAE de 253 a 24 horas a 287 a 168 horas y TimesFM de 242 a 270. Los dos siguen por debajo de la persistencia a una semana vista, aunque en Chronos el margen es corto. Estas medias no se pueden comparar directamente con las de los modelos clásicos, porque un TSFM promedia todo el bloque predicho y un modelo clásico predice siempre a la antelación máxima. Si se comparan solo las horas de antelación parecida, TimesFM queda a la par del mejor modelo clásico también a 72 y 168 horas, mientras que Chronos queda por detrás. El coeficiente de determinación se mantiene por encima de 0.86 incluso a una semana vista. La cobertura de los intervalos de Chronos sí se degrada con el horizonte, de 0.68 a 0.54, mientras que la de TimesFM se mantiene en torno a 0.78.
 
-En la transferencia a BWDF el error escalado también aumenta lentamente. TimesFM sigue por debajo de 1 a los tres horizontes y Chronos solo cruza esa línea a 168 horas, con un MASE de 1.03. Los dos siguen competitivos con la persistencia estacional a una semana vista, sin haber visto un solo dato de BWDF. Esa última cifra lleva dos salvedades. A 168 horas, varias DMA disponen de menos de una docena de orígenes de prueba por la longitud limitada de su historial continuo. Y Chronos advierte en cada llamada a 72 y 168 horas que su longitud de predicción recomendada es de 64, así que estos resultados exceden el rango que su documentación oficial aconseja.
+En la transferencia a BWDF el error escalado también aumenta lentamente. TimesFM y Chronos siguen por debajo de 1 a los tres horizontes, con un MASE de 0.81 y 0.84 a 168 horas, y superan a la persistencia estacional en siete de las nueve DMA también a una semana vista, sin ningún ajuste con datos de BWDF. Las cifras a 168 horas llevan dos salvedades. A 168 horas, varias DMA disponen de menos de una docena de orígenes de prueba por la longitud limitada de su historial continuo. Y Chronos advierte en cada llamada a 72 y 168 horas que su longitud de predicción recomendada es de 64, así que estos resultados exceden el rango que su documentación oficial aconseja.
 
 \begin{figure}[ht!]
 \centering
@@ -306,7 +306,7 @@ La Tabla~\ref{tab:resultados-sintesis} reúne el mejor resultado de cada enfoque
 \toprule
 \textbf{Enfoque} & \textbf{Alemania (MAE, m\textsuperscript{3}/h)} & \textbf{BWDF (MASE)} \\ \midrule
 Mejor modelo clásico & \textbf{227.2 (MLP)} & 3.67 (MLP recalibrado) \\
-Mejor TSFM \emph{zero-shot} & 296.7 (TimesFM) & \textbf{0.948 (TimesFM)} \\
+Mejor TSFM \emph{zero-shot} & 242.4 (TimesFM) & \textbf{0.750 (TimesFM)} \\
 Persistencia estacional & 294.8 (naive diario) & 1.00 (por definición) \\ \bottomrule
 \end{tabular}
 \caption[Síntesis comparativa fase 1 frente a fase 2]{\textbf{Síntesis comparativa entre el mejor enfoque clásico y el mejor TSFM \emph{zero-shot}, sobre ambos conjuntos de datos.}}
@@ -315,4 +315,4 @@ Persistencia estacional & 294.8 (naive diario) & 1.00 (por definición) \\ \bott
 
 En relación con los objetivos propuestos del trabajo, el balance de los resultados es el siguiente. Se cumple el objetivo de establecer un modelo de referencia sólido para la predicción de la demanda urbana. Cinco familias de modelos presentan errores medios muy similares durante la evaluación preliminar y la reevaluación de las cuatro mejores sobre un año de prueba confirma que no existen diferencias significativas entre ellas. De entre ellas, la red neuronal densa destaca en el control del sesgo en los picos y los árboles en estabilidad. Los modelos seleccionados superan con holgura a la persistencia en el corto plazo, aunque a una semana vista la ventaja casi desaparece. El objetivo de una salida probabilística con garantía de cobertura se cumple con la capa conformal, dentro del límite de tamaño de muestra efectivo ya señalado. El esquema de evaluación con atención explícita a los picos se aplica en todas las comparativas y deja claro que los picos son la parte más difícil y menos estable de predecir, para los modelos clásicos y para los TSFM.
 
-El objetivo de validar la generalización a un segundo dataset muestra un resultado claro. Un modelo clásico entrenado en un país no transfiere de forma útil a otro. Ni la recalibración de escala ni el ajuste ligero con datos locales bastan para superar a un modelo de referencia trivial. Y la comparación entre los dos enfoques genera el resultado principal del trabajo, distinto del que sugería una evaluación más corta. Sobre el propio dataset de entrenamiento, un \emph{foundation model} genérico en \emph{zero-shot} no bate a un modelo clásico bien construido, ni siquiera a la persistencia, cuando se evalúa sobre un año entero. Su aportación está en la transferencia. Al llevarlo a una red de otro país, donde el modelo clásico no funciona, el \emph{foundation model} sigue dando un pronóstico razonable sin ninguna adaptación.
+El objetivo de validar la generalización a un segundo dataset muestra un resultado claro. Un modelo clásico entrenado en un país no transfiere de forma útil a otro. Ni la recalibración de escala ni el ajuste ligero con datos locales bastan para superar a un modelo de referencia trivial. Y la comparación entre los dos enfoques genera el resultado principal del trabajo, distinto del que sugería una evaluación más corta. Sobre el dataset alemán, evaluados sobre un año entero, los mejores \emph{foundation models} en \emph{zero-shot} superan a la persistencia y quedan aproximadamente a la par de un modelo clásico bien construido a 24 horas, sin mejorarlo con claridad. Su aportación más clara está en la transferencia. Al llevarlos a una red de otro país, donde el modelo clásico no funciona, TimesFM y Chronos siguen superando a la persistencia sin ninguna adaptación. No todos los \emph{foundation models} lo consiguen, porque Moirai solo la iguala.

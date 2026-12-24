@@ -73,9 +73,10 @@ def load_timesfm_model(
 ) -> TimesFmModelLike:
     """Downloads (or reuses the local Hugging Face cache for) a pretrained TimesFM checkpoint and
     compiles it for a fixed `max_context`/`max_horizon` — kept separate from `TimesFmForecaster`
-    itself for the same reason as `load_chronos_pipeline`. `max_horizon=24` matches this project's
-    fixed forecast horizon throughout Fase 1/2, so the compiled model is reused across every split
-    instead of recompiling per call; `max_context=512` matches what's already used for Chronos.
+    itself for the same reason as `load_chronos_pipeline`. The compiled model is reused across
+    every split instead of recompiling per call, so `max_horizon` must cover the longest forecast
+    requested from it: with a purge gap that is `gap + horizon` (see `evaluate_foundation_model`),
+    not just `horizon`. `max_context=512` matches what's already used for Chronos.
     """
     import timesfm
 

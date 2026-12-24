@@ -26,6 +26,10 @@ HORIZONS_MULTI = [24, 72, 168]
 STEP = 24
 GAP = 24
 MAX_CONTEXT_SIZE = 512
+# The context ends GAP hours before the scored block, so every forecast is GAP + horizon steps long
+# and only its last `horizon` steps are scored (see `evaluate_foundation_model`). TimesFM and Moirai
+# are compiled for a fixed maximum length, which must cover that.
+MAX_FORECAST_STEPS = GAP + max(HORIZONS_MULTI)
 
 # (name, checkpoint, alpha) — Moirai is clearly weaker than the other two at h24, so it's excluded
 # from the long-horizon runs below (see LONG_HORIZON_MODELS).
@@ -70,7 +74,7 @@ def load_forecaster(name: str, checkpoint: str, horizon: int):
         )
 
         return TimesFmForecaster(
-            load_timesfm_model(max_context=MAX_CONTEXT_SIZE, max_horizon=max(HORIZONS_MULTI))
+            load_timesfm_model(max_context=MAX_CONTEXT_SIZE, max_horizon=MAX_FORECAST_STEPS)
         )
     if name == "moirai":
         from water_prediction.infrastructure.adapters.moirai_forecaster import (
@@ -79,6 +83,6 @@ def load_forecaster(name: str, checkpoint: str, horizon: int):
         )
 
         return MoiraiForecaster(
-            load_moirai_predictor(context_length=MAX_CONTEXT_SIZE, prediction_length=horizon)
+            load_moirai_predictor(context_length=MAX_CONTEXT_SIZE, prediction_length=GAP + horizon)
         )
     raise ValueError(name)

@@ -6,7 +6,7 @@ from water_prediction.application.use_cases.evaluate_foundation_model import (
     evaluate_foundation_model,
 )
 from water_prediction.domain.ports.time_series_foundation_model import TimeSeriesFoundationModel
-from water_prediction.domain.services.time_series_split import growing_window_splits
+from water_prediction.domain.services.time_series_split import Split, growing_window_splits
 
 
 class _PerfectLinearContinuationModel(TimeSeriesFoundationModel):
@@ -151,4 +151,129 @@ def test_evaluate_foundation_model_raises_when_no_splits_fit():
             horizon=2,
             step=1,
             min_train_size=10,
+        )
+
+
+class _AbsolutePositionModel(TimeSeriesFoundationModel):
+    """Forecasts, for each requested step, the absolute position in the series of the hour it is
+    forecasting: step 1 after a context that ends at position `train_end - 1` is `train_end`, and
+    so on. On `y = 0, 1, 2, ...` that is a perfect forecast, so any misalignment between what was
+    forecast and what is scored shows up as a nonzero error equal to the shift. The context must
+    start at position 0 (no `max_context_size`) for the positions to be absolute."""
+
+    def __init__(self):
+        self.calls = []
+
+    def predict_quantiles(self, context, horizon, quantiles):
+        self.calls.append({"context_len": len(context), "horizon": horizon})
+        point = len(context) + np.arange(horizon, dtype=float)
+        return {q: point.copy() for q in quantiles}
+
+
+class _FixedLengthModel(TimeSeriesFoundationModel):
+    """Ignores the requested `horizon` and always returns `length` steps, like a Moirai predictor
+    compiled for a fixed `prediction_length` — used to check the harness refuses a forecast that
+    does not reach the end of the scored block instead of scoring the wrong hours."""
+
+    def __init__(self, length):
+        self._length = length
+
+    def predict_quantiles(self, context, horizon, quantiles):
+        return {q: np.zeros(self._length) for q in quantiles}
+
+
+@pytest.mark.parametrize("gap", [0, 1, 5, 24])
+@pytest.mark.parametrize("horizon", [2, 3, 24])
+def test_evaluate_foundation_model_scores_the_forecast_of_the_test_hours_for_any_gap(gap, horizon):
+    """Regression test for the purge-gap misalignment: with `gap > 0` the context ends at
+    `train_end` but the scored block starts at `train_end + gap`, so the model must be asked for
+    `gap + horizon` steps and only the last `horizon` scored. Asking for `horizon` steps scores
+    the forecast of the purged hours against the actuals `gap` hours later (an error of exactly
+    `gap` on this fixture)."""
+    y = pd.Series(np.arange(200, dtype=float))
+    model = _AbsolutePositionModel()
+
+    result = evaluate_foundation_model(
+        model=model, y=y, horizon=horizon, step=7, min_train_size=50, gap=gap
+    )
+
+    assert len(result.splits) > 0
+    for call, split_result in zip(model.calls, result.splits, strict=True):
+        split = split_result.split
+        assert split.test_start == split.train_end + gap
+        assert call["context_len"] == split.train_end
+        assert call["horizon"] == gap + horizon
+        assert np.array_equal(split_result.y_true, np.arange(split.test_start, split.test_end))
+        assert np.array_equal(split_result.y_pred, split_result.y_true)
+        assert list(split_result.test_index) == list(range(split.test_start, split.test_end))
+    assert np.array_equal(result.pooled_y_pred, result.pooled_y_true)
+    assert result.pooled_point_metrics["mae"] == pytest.approx(0.0, abs=1e-12)
+    assert result.pooled_interval_metrics["picp"] == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("gap", [0, 24])
+def test_evaluate_foundation_model_aligns_with_a_truncated_context(gap):
+    """Same alignment check with `max_context_size`: the truncated context still ends at
+    `train_end`, so the perfect linear continuation must reproduce `y[test_start:test_end]`."""
+    y = _linear_series(n=120)
+
+    result = evaluate_foundation_model(
+        model=_PerfectLinearContinuationModel(),
+        y=y,
+        horizon=4,
+        step=6,
+        min_train_size=40,
+        max_context_size=16,
+        gap=gap,
+    )
+
+    assert np.allclose(result.pooled_y_pred, result.pooled_y_true)
+    assert result.pooled_point_metrics["mae"] == pytest.approx(0.0, abs=1e-9)
+
+
+def test_evaluate_foundation_model_aligns_explicit_splits_with_a_gap():
+    """Explicit `splits` (e.g. from `anchored_backtest_splits`) can put the test block any number
+    of steps after `train_end`; the forecast must still cover exactly that block."""
+    y = pd.Series(np.arange(100, dtype=float))
+    splits = [Split(train_end=30, test_start=36, test_end=38), Split(40, 40, 42)]
+    model = _AbsolutePositionModel()
+
+    result = evaluate_foundation_model(
+        model=model, y=y, horizon=2, step=1, min_train_size=1, splits=splits
+    )
+
+    assert [c["horizon"] for c in model.calls] == [8, 2]
+    assert np.array_equal(result.pooled_y_true, np.array([36.0, 37.0, 40.0, 41.0]))
+    assert np.array_equal(result.pooled_y_pred, result.pooled_y_true)
+
+
+def test_evaluate_foundation_model_rejects_a_test_block_longer_than_the_horizon():
+    y = pd.Series(np.arange(100, dtype=float))
+    splits = growing_window_splits(len(y), horizon=2, step=10, min_train_size=20, test_size=6)
+
+    with pytest.raises(ValueError, match="horizon"):
+        evaluate_foundation_model(
+            model=_AbsolutePositionModel(),
+            y=y,
+            horizon=2,
+            step=10,
+            min_train_size=20,
+            splits=splits,
+        )
+
+
+def test_evaluate_foundation_model_rejects_a_forecast_shorter_than_gap_plus_horizon():
+    """A model compiled for `horizon` steps only (e.g. a Moirai predictor built with
+    `prediction_length=horizon`) cannot reach the end of a block that starts `gap` steps after the
+    context: fail loudly instead of scoring misaligned hours."""
+    y = pd.Series(np.arange(200, dtype=float))
+
+    with pytest.raises(ValueError, match="steps"):
+        evaluate_foundation_model(
+            model=_FixedLengthModel(length=24),
+            y=y,
+            horizon=24,
+            step=24,
+            min_train_size=50,
+            gap=24,
         )

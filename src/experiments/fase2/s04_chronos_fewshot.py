@@ -1,6 +1,5 @@
 """Few-shot (continuation fine-tuning) of Chronos on our own data, to see whether a little
-adaptation gets it past the seasonal-naive baseline that zero-shot Chronos does not clearly beat
-(Germany) or only ties (BWDF transfer).
+adaptation improves on the zero-shot checkpoint, in Germany and in the BWDF transfer.
 
 Only Chronos is done here. TimesFM and Moirai have no practical training path with the checkpoints
 this project uses (see `src/experiments/tsfm_fewshot_chronos.py` header for the full check) —

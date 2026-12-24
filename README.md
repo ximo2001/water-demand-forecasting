@@ -4,8 +4,9 @@ Hourly forecasting of urban drinking-water demand with machine learning,
 probabilistic prediction intervals and time-series foundation models.
 
 Master's thesis (Máster Universitario en Inteligencia Artificial, Universidad
-Internacional de Valencia, 2026) by **Ximo Sanz Tornero**. The full report, in
-Spanish, is at [`latex/TFM_SANZTORNERO-XIMO.pdf`](latex/TFM_SANZTORNERO-XIMO.pdf).
+Internacional de Valencia, 2026) by **Ximo Sanz Tornero**. The report, in
+Spanish, is at [`latex/TFM_SANZTORNERO-XIMO.pdf`](latex/TFM_SANZTORNERO-XIMO.pdf),
+generated from the sources in `latex/`.
 
 ## Overview
 
@@ -34,22 +35,63 @@ Two more pieces sit on top of the forecasts:
 
 | Approach | Germany (MAE, m³/h) ↓ | Italy, BWDF (MASE) ↓ |
 |---|---|---|
-| Best classical model | **227.2** (MLP) | 3.67 (MLP, recalibrated) |
-| Best foundation model, zero-shot | 296.7 (TimesFM) | **0.948** (TimesFM) |
+| Best classical model | 227.2 (MLP) | 3.67 (MLP, recalibrated) |
+| Best foundation model, zero-shot | 242.4 (TimesFM) | 0.750 (TimesFM) |
 | Seasonal naive baseline | 294.8 | 1.00 |
 
-- **On the training data, a well-built classical model wins.** The MLP cuts
-  the MAE by ~23 % against the seasonal naive baseline. It is also the only
-  model without a systematic under-prediction bias on demand peaks, while
-  tree ensembles are more stable.
+Horizon of 24 h, with a 24 h purge gap before each test block. The two Germany
+figures are not like for like: the MLP forecasts every hour 25 h ahead of its
+last observation, TimesFM between 25 and 48 h ahead.
+
+- **On the training data, classical models and the best foundation models are
+  roughly on a par at 24 h.** The MLP cuts the MAE by ~23 % against the
+  seasonal naive baseline. TimesFM, without retraining, cuts it by ~17 %
+  while forecasting from further ahead. Among the classical models, the MLP is
+  also the only one without a systematic under-prediction bias on demand
+  peaks, while tree ensembles are more stable.
 - **Conformal intervals are well calibrated.** XGBoost-CQR reaches an
   empirical coverage of 0.887 against a nominal 0.90.
 - **Classical models do not transfer across countries.** A scale mismatch
   of up to two orders of magnitude between networks makes them fail, even
   after scale recalibration or light fine-tuning.
-- **Foundation models do.** Without seeing a single data point from the
-  Italian network, TimesFM beats the naive baseline there. This contrast is
-  the main contribution of the thesis.
+- **TimesFM and Chronos do.** Without retraining or recalibration, TimesFM
+  beats the naive baseline in 8 of the 9 Italian districts and Chronos in 7
+  (mean MASE of 0.750 and 0.770). Moirai only ties with it (0.999). The
+  contrast with the classical models is the main contribution of the thesis.
+
+### Foundation models in detail
+
+Zero-shot, on the same scored hours. Chronos and Moirai sample without a fixed
+seed and their figures come from a single run; TimesFM is deterministic. "Gap
+24 h" is the main protocol: the context ends 24 h before the scored block. "No
+gap" moves the context up to the block, which is also leak-free for a model
+that is not trained on the series.
+
+| Model | Horizon | Germany, MAE (m³/h): gap 24 h | Germany: no gap | Italy, MASE: gap 24 h | Italy: no gap |
+|---|---|---|---|---|---|
+| TimesFM | 24 h | 242.4 | 212.2 | 0.750 | 0.675 |
+| TimesFM | 72 h | 254.7 | 237.3 | 0.778 | 0.734 |
+| TimesFM | 168 h | 269.9 | 257.7 | 0.815 | 0.778 |
+| Chronos | 24 h | 252.9 | 211.3 | 0.770 | 0.673 |
+| Chronos | 72 h | 269.5 | 246.2 | 0.797 | 0.733 |
+| Chronos | 168 h | 286.8 | 272.5 | 0.836 | 0.794 |
+| Moirai | 24 h | 337.0 | 310.6 | 0.999 | 0.915 |
+
+- In Germany, TimesFM and Chronos beat 24 h persistence (292.2 on these hours).
+  Moirai does not.
+- At a similar lead time, TimesFM is on a par with the best classical model at
+  24, 72 and 168 h. Chronos is on a par at 24 h and falls behind at 72 and
+  168 h. No significance test was run on these differences.
+- Chronos intervals under-cover (0.678 in Germany and 0.753 in Italy, for a
+  nominal 0.90). TimesFM reaches 0.773 and 0.799, for a nominal 0.80.
+- Light fine-tuning of Chronos (24 h) helps or hurts depending on the network.
+  In Germany, with a year of data, it cuts the MAE from 253.4 to 234.0. In
+  Italy, with three weeks per district, it makes 7 of the 9 districts worse and
+  the mean MASE goes from 0.771 to 0.822.
+- Classical models keep the edge on daily and weekly volume in Germany.
+- "Zero-shot" means that the models were not retrained. They do receive the last
+  512 h of each series as context, and it has not been checked whether these
+  public datasets were part of their pre-training data.
 
 ## Data
 
@@ -69,7 +111,7 @@ src/water_prediction/   Core package (hexagonal architecture: domain / applicati
 src/experiments/        Reproducible experiment scripts (fase1 = classical ML, fase2 = foundation models)
 notebooks/              EDA, model screening, backtests, conformal intervals, transfer, foundation models
 tests/                  Unit tests for the core package (pytest)
-latex/                  Thesis source and final PDF
+latex/                  Thesis sources and the PDF generated from them
 ```
 
 ## Getting started

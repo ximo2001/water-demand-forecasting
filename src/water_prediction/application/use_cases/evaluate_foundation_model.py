@@ -36,6 +36,18 @@ class FoundationModelEvaluationResult:
     pooled_test_index: pd.Index | None = None
 
 
+def _scored_steps(forecast: np.ndarray, lead: int, n_steps: int) -> np.ndarray:
+    """The last `n_steps - lead` steps of a forecast that starts right after the context: the
+    ones that land on the scored block, after the `lead` purged hours."""
+    forecast = np.asarray(forecast)
+    if len(forecast) != n_steps:
+        raise ValueError(
+            f"the model returned {len(forecast)} steps, expected {n_steps} (gap {lead} + horizon "
+            f"{n_steps - lead}): check that its prediction length covers the purge gap"
+        )
+    return forecast[lead:]
+
+
 def evaluate_foundation_model(
     model: TimeSeriesFoundationModel,
     y: pd.Series,
@@ -70,6 +82,14 @@ def evaluate_foundation_model(
     from one `predict_quantiles` call per split (`[alpha/2, 0.5, 1-alpha/2]`), not two separate
     calls — inference through a foundation model is the expensive part here, unlike a fitted
     scikit-learn model.
+
+    `gap` purges hours between the end of the context and the scored block
+    (`test_start = train_end + gap`, see `growing_window_splits`). The context still ends at
+    `train_end`, so the model is asked for `gap + horizon` steps and only the last `horizon` are
+    scored: step `k` of the forecast is the hour `train_end + k - 1`, and the scored block is
+    `[test_start, test_end)`. Asking for only `horizon` steps would score the forecast of the
+    purged hours against the actuals `gap` hours later. The same applies to explicit `splits`
+    whose block starts after `train_end`; each block must be exactly `horizon` long.
     """
     if splits is None:
         splits = growing_window_splits(
@@ -91,14 +111,20 @@ def evaluate_foundation_model(
         y_test = y.iloc[split.test_start : split.test_end].to_numpy()
         test_index = y.index[split.test_start : split.test_end]
 
+        if split.test_end - split.test_start != horizon:
+            raise ValueError(
+                f"test block of {split.test_end - split.test_start} steps does not match "
+                f"horizon={horizon}: a foundation model is scored on one forecast per split"
+            )
+        lead = split.test_start - split.train_end
+        n_steps = lead + horizon
+
         predict_start = time.perf_counter()
-        quantile_pred = model.predict_quantiles(context, horizon, [lower_q, 0.5, upper_q])
+        quantile_pred = model.predict_quantiles(context, n_steps, [lower_q, 0.5, upper_q])
         predict_seconds = time.perf_counter() - predict_start
 
         lower, point_pred, upper = (
-            quantile_pred[lower_q],
-            quantile_pred[0.5],
-            quantile_pred[upper_q],
+            _scored_steps(quantile_pred[q], lead, n_steps) for q in (lower_q, 0.5, upper_q)
         )
 
         split_results.append(
