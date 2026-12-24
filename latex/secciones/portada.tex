@@ -1,3 +1,10 @@
 %%%% Incluye la portada oficial%%%%
 % Generada externamente (plantilla oficial VIU) y exportada a PDF, ver figuras/portada.pdf.
-\includepdf[pages=-]{figuras/portada.pdf}
+% La fecha se sobreescribe con la de esta versión del documento.
+\definecolor{portadanaranja}{RGB}{230,80,19}
+\includepdf[pages=-,pagecommand={\thispagestyle{empty}%
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[portadanaranja] ([xshift=72pt,yshift=38pt]current page.south west) rectangle ++(130pt,18pt);
+    \node[anchor=base west,inner sep=0pt,text=white,font=\fontfamily{phv}\fontsize{8}{9}\selectfont]
+      at ([xshift=78pt,yshift=44.5pt]current page.south west) {Versión de diciembre de 2026};
+  \end{tikzpicture}}]{figuras/portada.pdf}
